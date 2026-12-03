@@ -5,6 +5,15 @@
   </ItemGroup>
 
   <ItemGroup>
+    <Resource Include="..\Assets\southville_north_rizal_app_icon_1024.png">
+      <Link>Assets\AppIcon.png</Link>
+    </Resource>
+    <Resource Include="..\Assets\Glossy MICT Southville Emblem Splash.png">
+      <Link>Assets\SplashScreen.png</Link>
+    </Resource>
+  </ItemGroup>
+
+  <ItemGroup>
     <ApplicationDefinition Remove="App.xaml" />
     <Page Include="App.xaml" />
   </ItemGroup>
@@ -19,6 +28,7 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <StartupObject>PrompterScroller.App.App</StartupObject>
+    <ApplicationIcon>..\Assets\PrompterScroller.ico</ApplicationIcon>
     <UseWPF>true</UseWPF>
   </PropertyGroup>
 

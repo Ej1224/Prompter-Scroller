@@ -1,0 +1,13 @@
+<Window x:Class="PrompterScroller.App.SplashWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Width="420"
+        Height="630"
+        Background="#0878EF"
+        ResizeMode="NoResize"
+        ShowInTaskbar="False"
+        WindowStartupLocation="CenterScreen"
+        WindowStyle="None">
+    <Image Source="/PrompterScroller.App;component/Assets/SplashScreen.png"
+           Stretch="Uniform" />
+</Window>

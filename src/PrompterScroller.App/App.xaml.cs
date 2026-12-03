@@ -15,6 +15,18 @@ public partial class App : Application
 
         var app = new App();
         app.InitializeComponent();
+
+        var splashWindow = new SplashWindow();
+        splashWindow.Show();
+        splashWindow.ContentRendered += async (_, _) =>
+        {
+            await Task.Delay(TimeSpan.FromSeconds(3));
+
+            var mainWindow = new MainWindow();
+            app.MainWindow = mainWindow;
+            mainWindow.Show();
+            splashWindow.Close();
+        };
         app.Run();
     }
 }
