@@ -60,12 +60,12 @@
 
         <Grid Grid.Row="1">
             <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="1.15*" />
-                <ColumnDefinition Width="24" />
                 <ColumnDefinition Width="0.85*" />
+                <ColumnDefinition Width="24" />
+                <ColumnDefinition Width="1.15*" />
             </Grid.ColumnDefinitions>
 
-            <Border Grid.Column="0" Style="{StaticResource Card}">
+            <Border Grid.Column="2" Style="{StaticResource Card}">
                 <Grid>
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto" />
@@ -79,26 +79,67 @@
                                    FontSize="20" FontWeight="SemiBold" Margin="0,5,0,0" />
                     </StackPanel>
 
-                    <Border Grid.Row="1" Background="#F4F8FC" CornerRadius="14" Margin="0,20,0,18"
-                            ClipToBounds="True">
-                        <Image x:Name="PreviewImage" Stretch="Uniform" />
-                    </Border>
+                    <Grid Grid.Row="1" Margin="0,16,0,14">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="0.9*" />
+                            <ColumnDefinition Width="12" />
+                            <ColumnDefinition Width="1.1*" />
+                        </Grid.ColumnDefinitions>
+                        <Border Grid.Column="0" Background="#F4F8FC" CornerRadius="14"
+                                ClipToBounds="True">
+                            <Image x:Name="PreviewImage" Stretch="Uniform" />
+                        </Border>
+                        <Border Grid.Column="2" Background="#F8FAFD" CornerRadius="14" Padding="14">
+                            <Grid>
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="*" />
+                                </Grid.RowDefinitions>
+                                <Grid Margin="0,0,0,8">
+                                    <TextBlock Text="PLAYLIST" Foreground="{StaticResource Muted}"
+                                               FontSize="11" FontWeight="Bold" />
+                                    <TextBlock x:Name="PlaylistCountText" Text="0 images"
+                                               Foreground="{StaticResource Muted}" FontSize="11"
+                                               HorizontalAlignment="Right" />
+                                </Grid>
+                                <ListBox x:Name="PlaylistListBox" Grid.Row="1"
+                                         Background="White" BorderThickness="0"
+                                         SelectionChanged="PlaylistListBox_SelectionChanged">
+                                    <ListBox.ItemTemplate>
+                                        <DataTemplate>
+                                            <StackPanel Margin="2,1">
+                                                <TextBlock Text="{Binding Name}" Foreground="#253651"
+                                                           FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                                                <TextBlock Text="{Binding Dimensions}" Foreground="{StaticResource Muted}"
+                                                           FontSize="11" Margin="0,2,0,0" />
+                                            </StackPanel>
+                                        </DataTemplate>
+                                    </ListBox.ItemTemplate>
+                                </ListBox>
+                            </Grid>
+                        </Border>
+                    </Grid>
 
                     <Grid Grid.Row="2">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
                         <StackPanel VerticalAlignment="Center">
                             <TextBlock x:Name="ImageNameText" Text="No image selected"
                                        Foreground="{StaticResource Ink}" FontWeight="SemiBold"
-                                       TextTrimming="CharacterEllipsis" MaxWidth="310" />
+                                       TextTrimming="CharacterEllipsis" />
                             <TextBlock x:Name="ImageDetailsText" Text="Add a tall image to get started"
                                        Foreground="{StaticResource Muted}" FontSize="12" Margin="0,4,0,0" />
                         </StackPanel>
-                        <Button Content="Browse images" HorizontalAlignment="Right" VerticalAlignment="Center"
+                        <Button Grid.Column="1" Content="Add images" Margin="12,0,0,0"
+                                VerticalAlignment="Center"
                                 Style="{StaticResource SecondaryButton}" Click="BrowseButton_Click" />
                     </Grid>
                 </Grid>
             </Border>
 
-            <Border Grid.Column="2" Style="{StaticResource Card}">
+            <Border Grid.Column="0" Style="{StaticResource Card}">
                 <Grid>
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto" />
@@ -118,17 +159,23 @@
                         <StackPanel>
                             <Grid>
                                 <TextBlock Text="Scroll speed" Foreground="#34435C" FontWeight="SemiBold" />
-                                <TextBlock x:Name="SpeedValueText" HorizontalAlignment="Right"
-                                           Foreground="#3569F6" FontWeight="Bold" />
+                                <TextBox x:Name="SpeedValueText" Text="365" Width="76"
+                                         HorizontalAlignment="Right" TextAlignment="Right"
+                                         FontWeight="Bold" Foreground="#3569F6"
+                                         Padding="6,3" BorderBrush="#DCE5F5"
+                                         TextChanged="SpeedValueText_TextChanged"
+                                         LostFocus="SpeedValueText_LostFocus" />
                             </Grid>
-                            <Slider x:Name="SpeedSlider" Minimum="10" Maximum="600" Value="38"
-                                    TickFrequency="10" IsSnapToTickEnabled="False"
+                            <Slider x:Name="SpeedSlider" Minimum="10" Maximum="600" Value="365"
+                                    TickFrequency="1" IsSnapToTickEnabled="True"
                                     Margin="0,12,0,0" ValueChanged="SpeedSlider_ValueChanged" />
                             <Grid Margin="0,1,0,0">
-                                <TextBlock Text="Slow" Foreground="{StaticResource Muted}" FontSize="11" />
-                                <TextBlock Text="Fast" Foreground="{StaticResource Muted}" FontSize="11"
+                                <TextBlock Text="10 px/sec" Foreground="{StaticResource Muted}" FontSize="11" />
+                                <TextBlock Text="600 px/sec" Foreground="{StaticResource Muted}" FontSize="11"
                                            HorizontalAlignment="Right" />
                             </Grid>
+                            <TextBlock x:Name="SpeedValidationText" MinHeight="16"
+                                       Foreground="#C24141" FontSize="11" Margin="0,4,0,0" />
                         </StackPanel>
                     </Border>
 

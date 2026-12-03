@@ -1,3 +1,5 @@
+using System.Collections.ObjectModel;
+using System.Globalization;
 using System.IO;
 using System.Windows;
 using System.Windows.Media.Imaging;
@@ -8,49 +10,117 @@ namespace PrompterScroller.App;
 
 public partial class MainWindow : Window
 {
+    private readonly ObservableCollection<PlaylistImage> _playlist = [];
     private string? _imagePath;
+    private bool _speedInputIsValid = true;
 
     public MainWindow()
     {
         InitializeComponent();
-        SpeedValueText.Text = $"{SpeedSlider.Value:0} px/sec";
+        SpeedValueText.Text = $"{SpeedSlider.Value:0}";
+        PlaylistListBox.ItemsSource = _playlist;
     }
 
     private void BrowseButton_Click(object sender, RoutedEventArgs e)
     {
         var dialog = new OpenFileDialog
         {
-            Title = "Choose a prompt image",
+            Title = "Add prompt images to playlist",
             Filter = "Image files|*.jpg;*.jpeg;*.png;*.gif;*.bmp;*.tif;*.tiff|All files|*.*",
+            Multiselect = true,
             CheckFileExists = true
         };
 
-        if (dialog.ShowDialog(this) == true)
+        if (dialog.ShowDialog(this) != true)
+        {
+            return;
+        }
+
+        var errors = new List<string>();
+        foreach (var fileName in dialog.FileNames)
         {
             try
             {
-                SetImage(dialog.FileName);
+                var path = Path.GetFullPath(fileName);
+                if (_playlist.Any(image => StringComparer.OrdinalIgnoreCase.Equals(image.Path, path)))
+                {
+                    continue;
+                }
+
+                var decoder = BitmapDecoder.Create(
+                    new Uri(path),
+                    BitmapCreateOptions.PreservePixelFormat,
+                    BitmapCacheOption.OnLoad);
+                if (decoder.Frames.Count == 0)
+                {
+                    throw new FileFormatException("The file contains no image frames.");
+                }
+
+                var frame = decoder.Frames[0];
+                _playlist.Add(new PlaylistImage(path, Path.GetFileName(path), frame.PixelWidth, frame.PixelHeight));
             }
             catch (IOException exception)
             {
-                MessageBox.Show(this, $"The image could not be opened.\n\n{exception.Message}",
-                    "Unable to open image", MessageBoxButton.OK, MessageBoxImage.Error);
+                errors.Add($"{Path.GetFileName(fileName)}: {exception.Message}");
             }
             catch (FileFormatException exception)
             {
-                MessageBox.Show(this, $"This file is not a readable image.\n\n{exception.Message}",
-                    "Unable to open image", MessageBoxButton.OK, MessageBoxImage.Error);
+                errors.Add($"{Path.GetFileName(fileName)}: {exception.Message}");
             }
             catch (NotSupportedException exception)
             {
-                MessageBox.Show(this, exception.Message, "Unsupported image",
-                    MessageBoxButton.OK, MessageBoxImage.Warning);
+                errors.Add($"{Path.GetFileName(fileName)}: {exception.Message}");
             }
+        }
+
+        PlaylistCountText.Text = $"{_playlist.Count} {(_playlist.Count == 1 ? "image" : "images")}";
+        if (PlaylistListBox.SelectedItem is null && _playlist.Count > 0)
+        {
+            PlaylistListBox.SelectedIndex = 0;
+        }
+
+        if (errors.Count > 0)
+        {
+            MessageBox.Show(this, $"Some images could not be added:\n\n{string.Join(Environment.NewLine, errors)}",
+                "Unable to add images", MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
+    }
+
+    private void PlaylistListBox_SelectionChanged(object sender, System.Windows.Controls.SelectionChangedEventArgs e)
+    {
+        if (PlaylistListBox.SelectedItem is not PlaylistImage image)
+        {
+            return;
+        }
+
+        try
+        {
+            SetImage(image);
+        }
+        catch (IOException exception)
+        {
+            ShowImageLoadError(image, exception.Message);
+        }
+        catch (FileFormatException exception)
+        {
+            ShowImageLoadError(image, exception.Message);
+        }
+        catch (NotSupportedException exception)
+        {
+            ShowImageLoadError(image, exception.Message);
         }
     }
 
     private void StartButton_Click(object sender, RoutedEventArgs e)
     {
+        if (!_speedInputIsValid)
+        {
+            MessageBox.Show(this, "Enter a whole number between 10 and 600 for the scroll speed.",
+                "Invalid scroll speed", MessageBoxButton.OK, MessageBoxImage.Warning);
+            SpeedValueText.Focus();
+            return;
+        }
+
         if (_imagePath is null)
         {
             MessageBox.Show(this, "Choose an image before starting the presentation.",
@@ -88,30 +158,75 @@ public partial class MainWindow : Window
 
     private void SpeedSlider_ValueChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
     {
-        if (SpeedValueText is not null && SpeedSlider is not null)
+        if (SpeedValueText is null || SpeedSlider is null || SpeedValidationText is null)
         {
-            SpeedValueText.Text = $"{SpeedSlider.Value:0} px/sec";
+            return;
+        }
+
+        if (!SpeedValueText.IsKeyboardFocusWithin)
+        {
+            SpeedValueText.Text = $"{SpeedSlider.Value:0}";
+            _speedInputIsValid = true;
+            SpeedValidationText.Text = string.Empty;
         }
     }
 
-    private void SetImage(string path)
+    private void SpeedValueText_TextChanged(object sender, System.Windows.Controls.TextChangedEventArgs e)
     {
-        var fullPath = Path.GetFullPath(path);
-        var decoder = BitmapDecoder.Create(
-            new Uri(fullPath),
-            BitmapCreateOptions.PreservePixelFormat,
-            BitmapCacheOption.OnLoad);
-        var frame = decoder.Frames[0];
+        if (SpeedSlider is null || SpeedValidationText is null)
+        {
+            return;
+        }
+
+        if (int.TryParse(SpeedValueText.Text, NumberStyles.Integer, CultureInfo.CurrentCulture, out var speed) &&
+            speed >= SpeedSlider.Minimum &&
+            speed <= SpeedSlider.Maximum)
+        {
+            _speedInputIsValid = true;
+            SpeedValidationText.Text = string.Empty;
+            SpeedSlider.Value = speed;
+            return;
+        }
+
+        _speedInputIsValid = false;
+        SpeedValidationText.Text = $"Enter a whole number from {SpeedSlider.Minimum:0} to {SpeedSlider.Maximum:0} px/sec.";
+    }
+
+    private void SpeedValueText_LostFocus(object sender, RoutedEventArgs e)
+    {
+        if (_speedInputIsValid)
+        {
+            SpeedValueText.Text = $"{SpeedSlider.Value:0}";
+        }
+    }
+
+    private void SetImage(PlaylistImage image)
+    {
         var preview = new BitmapImage();
         preview.BeginInit();
-        preview.UriSource = new Uri(fullPath);
+        preview.UriSource = new Uri(image.Path);
         preview.CacheOption = BitmapCacheOption.OnLoad;
         preview.EndInit();
         preview.Freeze();
 
         PreviewImage.Source = preview;
-        ImageNameText.Text = Path.GetFileName(fullPath);
-        ImageDetailsText.Text = $"{frame.PixelWidth:N0} × {frame.PixelHeight:N0} px";
-        _imagePath = fullPath;
+        ImageNameText.Text = image.Name;
+        ImageDetailsText.Text = image.Dimensions;
+        _imagePath = image.Path;
+    }
+
+    private void ShowImageLoadError(PlaylistImage image, string error)
+    {
+        _imagePath = null;
+        PreviewImage.Source = null;
+        ImageNameText.Text = image.Name;
+        ImageDetailsText.Text = "Unable to load image";
+        MessageBox.Show(this, $"The selected image could not be opened.\n\n{error}",
+            "Unable to open image", MessageBoxButton.OK, MessageBoxImage.Error);
+    }
+
+    private sealed record PlaylistImage(string Path, string Name, int PixelWidth, int PixelHeight)
+    {
+        public string Dimensions => $"{PixelWidth:N0} × {PixelHeight:N0} px";
     }
 }
