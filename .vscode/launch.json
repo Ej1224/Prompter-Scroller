@@ -1,0 +1,16 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "Prompter Scroller",
+      "type": "coreclr",
+      "request": "launch",
+      "preLaunchTask": "build PrompterScroller.App",
+      "program": "${workspaceFolder}\\src\\PrompterScroller.App\\bin\\Debug\\net10.0-windows\\PrompterScroller.App.dll",
+      "cwd": "${workspaceFolder}\\src\\PrompterScroller.App",
+      "console": "internalConsole",
+      "stopAtEntry": false,
+      "justMyCode": true
+    }
+  ]
+}
