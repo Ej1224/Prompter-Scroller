@@ -1,16 +1,22 @@
 using System.Collections.ObjectModel;
 using System.Globalization;
 using System.IO;
+using System.Net.Http;
+using System.Text.Json;
 using System.Windows;
 using System.Windows.Input;
 using System.Windows.Media.Imaging;
 using Microsoft.Win32;
 using PrompterScroller.Core;
+using Velopack;
+using Velopack.Exceptions;
+using Velopack.Sources;
 
 namespace PrompterScroller.App;
 
 public partial class MainWindow : Window
 {
+    private const string UpdateRepositoryUrl = "https://github.com/Ej1224/Prompter-Scroller";
     private const double SpeedWheelStep = 5;
 
     private readonly ObservableCollection<PlaylistImage> _playlist = [];
@@ -22,6 +28,80 @@ public partial class MainWindow : Window
         InitializeComponent();
         SpeedValueText.Text = $"{SpeedSlider.Value:0}";
         PlaylistListBox.ItemsSource = _playlist;
+        Loaded += MainWindow_Loaded;
+    }
+
+    private async void MainWindow_Loaded(object sender, RoutedEventArgs e)
+    {
+        await CheckForUpdatesAsync();
+    }
+
+    private async Task CheckForUpdatesAsync()
+    {
+        try
+        {
+            var updateManager = new UpdateManager(
+                new GithubSource(UpdateRepositoryUrl, accessToken: null, prerelease: false));
+            if (!updateManager.IsInstalled)
+            {
+                return;
+            }
+
+            var update = await updateManager.CheckForUpdatesAsync();
+            if (update is null)
+            {
+                return;
+            }
+
+            var version = update.TargetFullRelease.Version;
+            var choice = MessageBox.Show(
+                this,
+                $"Prompter Scroller version {version} is available. Download and install it now?",
+                "Update available",
+                MessageBoxButton.YesNo,
+                MessageBoxImage.Information);
+            if (choice != MessageBoxResult.Yes)
+            {
+                return;
+            }
+
+            await updateManager.DownloadUpdatesAsync(update);
+            updateManager.ApplyUpdatesAndRestart(update.TargetFullRelease);
+        }
+        catch (HttpRequestException exception)
+        {
+            ShowUpdateError(exception);
+        }
+        catch (JsonException exception)
+        {
+            ShowUpdateError(exception);
+        }
+        catch (IOException exception)
+        {
+            ShowUpdateError(exception);
+        }
+        catch (AcquireLockFailedException exception)
+        {
+            ShowUpdateError(exception);
+        }
+        catch (ChecksumFailedException exception)
+        {
+            ShowUpdateError(exception);
+        }
+        catch (NotInstalledException exception)
+        {
+            ShowUpdateError(exception);
+        }
+    }
+
+    private void ShowUpdateError(Exception exception)
+    {
+        MessageBox.Show(
+            this,
+            $"The update could not be completed.\n\n{exception.Message}",
+            "Update failed",
+            MessageBoxButton.OK,
+            MessageBoxImage.Warning);
     }
 
     private void BrowseButton_Click(object sender, RoutedEventArgs e)

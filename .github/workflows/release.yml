@@ -1,0 +1,67 @@
+name: Publish Windows release
+
+on:
+  push:
+    tags:
+      - "v*.*.*"
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: windows-latest
+    env:
+      GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      RELEASE_TAG: ${{ github.ref_name }}
+
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Set up .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Determine release version
+        shell: pwsh
+        run: |
+          $version = $env:RELEASE_TAG.TrimStart('v')
+          if ($version -notmatch '^\d+\.\d+\.\d+$') {
+            throw "Release tag must use stable semantic versioning, for example v1.0.0."
+          }
+          "APP_VERSION=$version" >> $env:GITHUB_ENV
+
+      - name: Publish self-contained Windows app
+        run: dotnet publish src\PrompterScroller.App\PrompterScroller.App.csproj --configuration Release --runtime win-x64 --self-contained true --output publish
+
+      - name: Install Velopack CLI
+        run: dotnet tool install --global vpk --version 1.2.161
+
+      - name: Download previous release assets
+        shell: pwsh
+        run: |
+          $releaseCount = gh release list --repo $env:GITHUB_REPOSITORY --limit 1 --json tagName --jq 'length'
+          if ($LASTEXITCODE -ne 0) {
+            exit $LASTEXITCODE
+          }
+          if ([int]$releaseCount -gt 0) {
+            vpk download github --repoUrl "https://github.com/$env:GITHUB_REPOSITORY" --token $env:GITHUB_TOKEN
+            if ($LASTEXITCODE -ne 0) {
+              exit $LASTEXITCODE
+            }
+          }
+
+      - name: Package and publish release
+        shell: pwsh
+        run: |
+          vpk pack --packId Ej1224.PrompterScroller --packVersion $env:APP_VERSION --packDir publish --mainExe PrompterScroller.App.exe --packTitle "Prompter Scroller" --runtime win-x64
+          if ($LASTEXITCODE -ne 0) {
+            exit $LASTEXITCODE
+          }
+          vpk upload github --repoUrl "https://github.com/$env:GITHUB_REPOSITORY" --token $env:GITHUB_TOKEN --publish --releaseName "Prompter Scroller $env:APP_VERSION" --tag $env:RELEASE_TAG
+          if ($LASTEXITCODE -ne 0) {
+            exit $LASTEXITCODE
+          }
