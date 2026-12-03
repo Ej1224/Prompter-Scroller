@@ -2,6 +2,7 @@ using System.Collections.ObjectModel;
 using System.Globalization;
 using System.IO;
 using System.Windows;
+using System.Windows.Input;
 using System.Windows.Media.Imaging;
 using Microsoft.Win32;
 using PrompterScroller.Core;
@@ -10,6 +11,8 @@ namespace PrompterScroller.App;
 
 public partial class MainWindow : Window
 {
+    private const double SpeedWheelStep = 5;
+
     private readonly ObservableCollection<PlaylistImage> _playlist = [];
     private string? _imagePath;
     private bool _speedInputIsValid = true;
@@ -73,7 +76,7 @@ public partial class MainWindow : Window
             }
         }
 
-        PlaylistCountText.Text = $"{_playlist.Count} {(_playlist.Count == 1 ? "image" : "images")}";
+        UpdatePlaylistCount();
         if (PlaylistListBox.SelectedItem is null && _playlist.Count > 0)
         {
             PlaylistListBox.SelectedIndex = 0;
@@ -83,6 +86,38 @@ public partial class MainWindow : Window
         {
             MessageBox.Show(this, $"Some images could not be added:\n\n{string.Join(Environment.NewLine, errors)}",
                 "Unable to add images", MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
+    }
+
+    private void RemovePlaylistItemButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is not System.Windows.Controls.Button button ||
+            button.DataContext is not PlaylistImage image)
+        {
+            return;
+        }
+
+        var wasSelected = Equals(PlaylistListBox.SelectedItem, image);
+        var removedIndex = _playlist.IndexOf(image);
+        _playlist.Remove(image);
+        UpdatePlaylistCount();
+
+        if (!wasSelected)
+        {
+            return;
+        }
+
+        PlaylistListBox.SelectedIndex = -1;
+        _imagePath = null;
+        PreviewImage.Source = null;
+        ImageNameText.Text = "No image selected";
+        ImageDetailsText.Text = _playlist.Count == 0
+            ? "Add a tall image to get started"
+            : "Select an image from the playlist";
+
+        if (_playlist.Count > 0)
+        {
+            PlaylistListBox.SelectedIndex = Math.Min(removedIndex, _playlist.Count - 1);
         }
     }
 
@@ -198,6 +233,24 @@ public partial class MainWindow : Window
         {
             SpeedValueText.Text = $"{SpeedSlider.Value:0}";
         }
+    }
+
+    private void SpeedPanel_PreviewMouseWheel(object sender, MouseWheelEventArgs e)
+    {
+        var adjustment = e.Delta > 0 ? SpeedWheelStep : -SpeedWheelStep;
+        SpeedSlider.Value = Math.Clamp(
+            SpeedSlider.Value + adjustment,
+            SpeedSlider.Minimum,
+            SpeedSlider.Maximum);
+        SpeedValueText.Text = $"{SpeedSlider.Value:0}";
+        _speedInputIsValid = true;
+        SpeedValidationText.Text = string.Empty;
+        e.Handled = true;
+    }
+
+    private void UpdatePlaylistCount()
+    {
+        PlaylistCountText.Text = $"{_playlist.Count} {(_playlist.Count == 1 ? "image" : "images")}";
     }
 
     private void SetImage(PlaylistImage image)
