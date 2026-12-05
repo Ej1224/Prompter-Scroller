@@ -15,7 +15,7 @@ dotnet run --project src\PrompterScroller.App\PrompterScroller.App.csproj
 
 In VS Code, open **Run and Debug**, select **Prompter Scroller**, and press **F5**. The launch configuration builds the app before starting it. Install the Microsoft C# extension (or C# Dev Kit) if VS Code prompts you to configure .NET debugging.
 
-Use **Add images** to add one or more JPG, PNG, GIF, BMP, or TIFF files to the playlist. Select an image in the playlist to preview it, adjust the scroll speed using the slider or by typing a value from 10 to 600 px/sec (default: 365), and choose **Start presenting**. The presentation opens paused; press an arrow key or **Space** to start scrolling.
+Use **Add images** to add one or more JPG, PNG, GIF, BMP, or TIFF files to the playlist. Select an image in the playlist to preview it, adjust the scroll speed using the slider or by typing a value from 10 to 600 px/sec (default: 365), and choose **Start presenting**. The presentation opens paused; press an arrow key to start scrolling.
 
 ## Releases and updates
 
@@ -31,7 +31,6 @@ The workflow publishes a Velopack installer to GitHub Releases. Users should ins
 Keyboard shortcuts (also listed on the main setup screen):
 
 - **Up / Down** toggle playback on each press. The first press plays; the next pauses. Hold an arrow key to scroll manually.
-- **Space** toggles automatic scrolling.
 - **F** toggles fullscreen.
 - **+ / -** increase or decrease the scroll speed.
 - **Home** returns to the top and resumes scrolling.

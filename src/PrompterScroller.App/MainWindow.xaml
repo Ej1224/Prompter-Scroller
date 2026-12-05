@@ -223,31 +223,26 @@
                                 <RowDefinition Height="Auto" />
                                 <RowDefinition Height="Auto" />
                                 <RowDefinition Height="Auto" />
-                                <RowDefinition Height="Auto" />
                             </Grid.RowDefinitions>
                             <TextBlock Text="↑ / ↓" Foreground="#3569F6" FontSize="12"
                                        FontWeight="SemiBold" Margin="0,4" />
                             <TextBlock Grid.Column="1" Text="Play / pause; hold to scroll"
                                        Foreground="#34435C" FontSize="12" Margin="0,4" />
-                            <TextBlock Grid.Row="1" Text="Space" Foreground="#3569F6"
+                            <TextBlock Grid.Row="1" Text="F / F11" Foreground="#3569F6"
                                        FontSize="12" FontWeight="SemiBold" Margin="0,4" />
-                            <TextBlock Grid.Row="1" Grid.Column="1" Text="Play / pause"
+                            <TextBlock Grid.Row="1" Grid.Column="1" Text="Toggle fullscreen"
                                        Foreground="#34435C" FontSize="12" Margin="0,4" />
-                            <TextBlock Grid.Row="2" Text="F / F11" Foreground="#3569F6"
+                            <TextBlock Grid.Row="2" Text="+ / −" Foreground="#3569F6"
                                        FontSize="12" FontWeight="SemiBold" Margin="0,4" />
-                            <TextBlock Grid.Row="2" Grid.Column="1" Text="Toggle fullscreen"
+                            <TextBlock Grid.Row="2" Grid.Column="1" Text="Adjust scroll speed"
                                        Foreground="#34435C" FontSize="12" Margin="0,4" />
-                            <TextBlock Grid.Row="3" Text="+ / −" Foreground="#3569F6"
+                            <TextBlock Grid.Row="3" Text="Home" Foreground="#3569F6"
                                        FontSize="12" FontWeight="SemiBold" Margin="0,4" />
-                            <TextBlock Grid.Row="3" Grid.Column="1" Text="Adjust scroll speed"
+                            <TextBlock Grid.Row="3" Grid.Column="1" Text="Restart from the top"
                                        Foreground="#34435C" FontSize="12" Margin="0,4" />
-                            <TextBlock Grid.Row="4" Text="Home" Foreground="#3569F6"
+                            <TextBlock Grid.Row="4" Text="Esc" Foreground="#3569F6"
                                        FontSize="12" FontWeight="SemiBold" Margin="0,4" />
-                            <TextBlock Grid.Row="4" Grid.Column="1" Text="Restart from the top"
-                                       Foreground="#34435C" FontSize="12" Margin="0,4" />
-                            <TextBlock Grid.Row="5" Text="Esc" Foreground="#3569F6"
-                                       FontSize="12" FontWeight="SemiBold" Margin="0,4" />
-                            <TextBlock Grid.Row="5" Grid.Column="1" Text="Close presentation"
+                            <TextBlock Grid.Row="4" Grid.Column="1" Text="Close presentation"
                                        Foreground="#34435C" FontSize="12" Margin="0,4" />
                         </Grid>
                     </StackPanel>
