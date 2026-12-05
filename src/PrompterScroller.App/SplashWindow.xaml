@@ -8,6 +8,20 @@
         ShowInTaskbar="False"
         WindowStartupLocation="CenterScreen"
         WindowStyle="None">
-    <Image Source="/PrompterScroller.App;component/Assets/SplashScreen.png"
-           Stretch="Uniform" />
+    <Grid>
+        <Image Source="/PrompterScroller.App;component/Assets/SplashScreen.png"
+               Stretch="Uniform" />
+        <Border VerticalAlignment="Bottom"
+                HorizontalAlignment="Center"
+                Margin="16"
+                Padding="12,7"
+                Background="#B3003B78"
+                CornerRadius="10">
+            <TextBlock x:Name="UpdateStatusText"
+                       Text="Checking for updates..."
+                       Foreground="White"
+                       FontSize="13"
+                       FontWeight="SemiBold" />
+        </Border>
+    </Grid>
 </Window>

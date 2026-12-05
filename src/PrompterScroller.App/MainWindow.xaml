@@ -186,14 +186,14 @@
                         <StackPanel>
                             <Grid>
                                 <TextBlock Text="Scroll speed" Foreground="#34435C" FontWeight="SemiBold" />
-                                <TextBox x:Name="SpeedValueText" Text="365" Width="76"
+                                <TextBox x:Name="SpeedValueText" Text="200" Width="76"
                                          HorizontalAlignment="Right" TextAlignment="Right"
                                          FontWeight="Bold" Foreground="#3569F6"
                                          Padding="6,3" BorderBrush="#DCE5F5"
                                          TextChanged="SpeedValueText_TextChanged"
                                          LostFocus="SpeedValueText_LostFocus" />
                             </Grid>
-                            <Slider x:Name="SpeedSlider" Minimum="10" Maximum="600" Value="365"
+                            <Slider x:Name="SpeedSlider" Minimum="10" Maximum="600" Value="200"
                                     TickFrequency="1" IsSnapToTickEnabled="True"
                                     Margin="0,12,0,0" ValueChanged="SpeedSlider_ValueChanged" />
                             <Grid Margin="0,1,0,0">
@@ -226,7 +226,7 @@
                             </Grid.RowDefinitions>
                             <TextBlock Text="↑ / ↓" Foreground="#3569F6" FontSize="12"
                                        FontWeight="SemiBold" Margin="0,4" />
-                            <TextBlock Grid.Column="1" Text="Play / pause; hold to scroll"
+                            <TextBlock Grid.Column="1" Text="Play in direction; press again to pause"
                                        Foreground="#34435C" FontSize="12" Margin="0,4" />
                             <TextBlock Grid.Row="1" Text="F / F11" Foreground="#3569F6"
                                        FontSize="12" FontWeight="SemiBold" Margin="0,4" />

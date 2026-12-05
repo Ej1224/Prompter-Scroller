@@ -8,11 +8,11 @@ namespace PrompterScroller.App;
 
 public partial class PresentationWindow : Window
 {
-    private const double ManualScrollStep = 60;
     private const double SpeedStep = 5;
 
     private readonly DispatcherTimer _scrollTimer;
     private double _speedPixelsPerSecond;
+    private int _scrollDirection = 1;
     private WindowState _previousWindowState;
     private WindowStyle _previousWindowStyle;
     private bool _isFullscreen;
@@ -53,10 +53,11 @@ public partial class PresentationWindow : Window
     {
         var maxOffset = Math.Max(0, PromptScrollViewer.ExtentHeight - PromptScrollViewer.ViewportHeight);
         var nextOffset = PromptScrollViewer.VerticalOffset +
-                         _speedPixelsPerSecond * _scrollTimer.Interval.TotalSeconds;
-        PromptScrollViewer.ScrollToVerticalOffset(Math.Min(maxOffset, nextOffset));
+                         _scrollDirection * _speedPixelsPerSecond * _scrollTimer.Interval.TotalSeconds;
+        PromptScrollViewer.ScrollToVerticalOffset(Math.Clamp(nextOffset, 0, maxOffset));
 
-        if (nextOffset >= maxOffset)
+        if ((_scrollDirection > 0 && nextOffset >= maxOffset) ||
+            (_scrollDirection < 0 && nextOffset <= 0))
         {
             _scrollTimer.Stop();
         }
@@ -93,6 +94,7 @@ public partial class PresentationWindow : Window
                 e.Handled = true;
                 break;
             case Key.Home:
+                _scrollDirection = 1;
                 PromptScrollViewer.ScrollToTop();
                 _scrollTimer.Start();
                 e.Handled = true;
@@ -104,16 +106,10 @@ public partial class PresentationWindow : Window
     {
         if (isRepeat)
         {
-            ScrollManually(key == Key.Up ? -ManualScrollStep : ManualScrollStep);
             return;
         }
 
-        TogglePlayback();
-    }
-
-    private void ScrollManually(double offset)
-    {
-        PromptScrollViewer.ScrollToVerticalOffset(PromptScrollViewer.VerticalOffset + offset);
+        TogglePlayback(key == Key.Up ? -1 : 1);
     }
 
     private void AdjustSpeed(double adjustment)
@@ -137,16 +133,29 @@ public partial class PresentationWindow : Window
         }
     }
 
-    private void TogglePlayback()
+    private void TogglePlayback(int direction)
     {
         if (_scrollTimer.IsEnabled)
         {
-            _scrollTimer.Stop();
+            if (_scrollDirection == direction)
+            {
+                _scrollTimer.Stop();
+            }
+            else
+            {
+                _scrollDirection = direction;
+            }
+
             return;
         }
 
         var maxOffset = Math.Max(0, PromptScrollViewer.ExtentHeight - PromptScrollViewer.ViewportHeight);
-        if (PromptScrollViewer.VerticalOffset >= maxOffset)
+        _scrollDirection = direction;
+        if (direction < 0 && PromptScrollViewer.VerticalOffset <= 0)
+        {
+            PromptScrollViewer.ScrollToBottom();
+        }
+        else if (direction > 0 && PromptScrollViewer.VerticalOffset >= maxOffset)
         {
             PromptScrollViewer.ScrollToTop();
         }
@@ -154,7 +163,7 @@ public partial class PresentationWindow : Window
         _scrollTimer.Start();
     }
 
-    private void ToggleFullscreen()
+    internal void ToggleFullscreen()
     {
         if (_isFullscreen)
         {
