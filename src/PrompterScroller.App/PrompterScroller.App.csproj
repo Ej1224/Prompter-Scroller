@@ -30,6 +30,7 @@
     <StartupObject>PrompterScroller.App.App</StartupObject>
     <ApplicationIcon>..\Assets\PrompterScroller.ico</ApplicationIcon>
     <UseWPF>true</UseWPF>
+    <UseWindowsForms>true</UseWindowsForms>
   </PropertyGroup>
 
 </Project>

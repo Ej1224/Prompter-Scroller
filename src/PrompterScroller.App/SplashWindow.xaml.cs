@@ -2,6 +2,7 @@ using System.IO;
 using System.Net.Http;
 using System.Text.Json;
 using System.Windows;
+using MessageBox = System.Windows.MessageBox;
 using Velopack;
 using Velopack.Exceptions;
 using Velopack.Sources;

@@ -53,6 +53,69 @@ public sealed class PrompterSessionTests
         Assert.Throws<NotSupportedException>(() => PrompterSession.Create(image.Path, 38));
     }
 
+    [Fact]
+    public void CreateText_accepts_nonempty_text_and_supported_speed()
+    {
+        var session = PrompterSession.CreateText("Prompt text", 38);
+
+        Assert.Null(session.ImagePath);
+        Assert.Equal("Prompt text", session.TextContent);
+        Assert.Equal(38, session.SpeedPixelsPerSecond);
+        Assert.Equal("Georgia", session.FontFamilyName);
+        Assert.True(session.IsBold);
+        Assert.Equal(60, session.FontSize);
+        Assert.Equal("#000000", session.TextColorHex);
+        Assert.Equal("#FFFFFF", session.TextBackgroundColorHex);
+        Assert.True(session.UseDefaultBackgroundGradient);
+    }
+
+    [Fact]
+    public void CreateText_preserves_text_formatting_options()
+    {
+        var session = PrompterSession.CreateText(
+            "Prompt text", 38, "Georgia", true, true, true, "#FFE66D", "#FFFFFF", false,
+            PromptTextAlignment.Right, 24);
+
+        Assert.Equal("Georgia", session.FontFamilyName);
+        Assert.True(session.IsBold);
+        Assert.True(session.IsItalic);
+        Assert.True(session.IsUnderline);
+        Assert.Equal("#FFE66D", session.TextColorHex);
+        Assert.Equal(PromptTextAlignment.Right, session.TextAlignment);
+        Assert.Equal(24, session.FontSize);
+    }
+
+    [Fact]
+    public void CreateText_preserves_formatted_paragraphs()
+    {
+        var paragraphs = new[]
+        {
+            new PromptTextParagraph(
+                PromptTextAlignment.Center,
+                [new PromptTextRun("Styled", "Georgia", 24, true, false, true, "#FF0000")])
+        };
+
+        var session = PrompterSession.CreateText("Styled", 38, formattedParagraphs: paragraphs);
+
+        Assert.Equal(paragraphs, session.FormattedParagraphs);
+    }
+
+    [Theory]
+    [InlineData(9.99)]
+    [InlineData(600.01)]
+    public void CreateText_rejects_speed_outside_supported_range(double speed)
+    {
+        Assert.Throws<ArgumentOutOfRangeException>(() => PrompterSession.CreateText("Prompt text", speed));
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("   ")]
+    public void CreateText_rejects_blank_content(string textContent)
+    {
+        Assert.Throws<ArgumentException>(() => PrompterSession.CreateText(textContent, 38));
+    }
+
     private static TemporaryImage CreateTemporaryImage(string extension)
     {
         var path = Path.Combine(Path.GetTempPath(), $"{Guid.NewGuid():N}{extension}");

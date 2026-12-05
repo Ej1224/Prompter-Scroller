@@ -12,14 +12,25 @@
         WindowStartupLocation="CenterOwner"
         KeyDown="Window_KeyDown">
     <Grid>
+        <Border x:Name="PresentationBackgroundColor" Background="#FFFFFF"
+                Visibility="Collapsed" />
         <ScrollViewer x:Name="PromptScrollViewer"
                       VerticalScrollBarVisibility="Hidden"
                       HorizontalScrollBarVisibility="Disabled"
                       CanContentScroll="False"
                       Background="#090D16"
                       SizeChanged="PromptScrollViewer_SizeChanged">
-            <Image x:Name="PromptImage" Stretch="Uniform"
-                   HorizontalAlignment="Center" VerticalAlignment="Top" />
+                 <Grid>
+                  <Image x:Name="PromptImage" Stretch="Uniform"
+                      HorizontalAlignment="Center" VerticalAlignment="Top" />
+                  <TextBlock x:Name="PromptText" Visibility="Collapsed"
+                          FontSize="38" Foreground="#F3F6FB"
+                          TextWrapping="Wrap" TextAlignment="Left"
+                          Padding="48,42" HorizontalAlignment="Center"
+                          VerticalAlignment="Top" />
+                  <StackPanel x:Name="PromptTextContentPanel" Visibility="Collapsed"
+                              HorizontalAlignment="Center" VerticalAlignment="Top" />
+                 </Grid>
         </ScrollViewer>
     </Grid>
 </Window>

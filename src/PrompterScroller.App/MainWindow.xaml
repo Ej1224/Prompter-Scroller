@@ -38,6 +38,12 @@
 
         <Grid Margin="0,0,0,24">
             <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                <Button x:Name="SettingsMenuButton" Content="☰" Width="44" Height="44"
+                        Margin="0,0,12,0" Background="#F2F5FB" Foreground="#253651"
+                        BorderThickness="0" FontSize="18" Cursor="Hand"
+                        ToolTip="Show presentation settings"
+                        AutomationProperties.Name="Toggle presentation settings"
+                        Click="SettingsMenuButton_Click" />
                 <Border Width="44" Height="44" CornerRadius="14" Background="#3569F6">
                     <TextBlock Text="P" Foreground="White" FontSize="23" FontWeight="Bold"
                                HorizontalAlignment="Center" VerticalAlignment="Center" />
@@ -49,129 +55,33 @@
                                FontSize="12" Margin="1,2,0,0" />
                 </StackPanel>
             </StackPanel>
-            <Border HorizontalAlignment="Right" VerticalAlignment="Center" Background="#E8F7F1"
-                    CornerRadius="12" Padding="12,7">
-                <StackPanel Orientation="Horizontal">
-                    <Ellipse Width="7" Height="7" Fill="#2DAD78" VerticalAlignment="Center" />
-                    <TextBlock Text="READY TO PRESENT" Foreground="#25845F" FontSize="10"
-                               FontWeight="Bold" Margin="8,0,0,0" />
-                </StackPanel>
-            </Border>
+            <StackPanel HorizontalAlignment="Right" VerticalAlignment="Center"
+                        Orientation="Horizontal">
+                <Border VerticalAlignment="Center" Background="#E8F7F1"
+                        CornerRadius="12" Padding="12,7">
+                    <StackPanel Orientation="Horizontal">
+                        <Ellipse Width="7" Height="7" Fill="#2DAD78" VerticalAlignment="Center" />
+                        <TextBlock Text="READY TO PRESENT" Foreground="#25845F" FontSize="10"
+                                   FontWeight="Bold" Margin="8,0,0,0" />
+                    </StackPanel>
+                </Border>
+            </StackPanel>
         </Grid>
 
         <Grid Grid.Row="1">
             <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="0.85*" />
-                <ColumnDefinition Width="24" />
-                <ColumnDefinition Width="1.15*" />
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition x:Name="TeleprompterColumn" Width="1.05*" />
+                <ColumnDefinition x:Name="ImagePromptColumn" Width="0.95*" />
             </Grid.ColumnDefinitions>
 
-            <Border Grid.Column="2" Style="{StaticResource Card}">
-                <Grid>
-                    <Grid.RowDefinitions>
-                        <RowDefinition Height="Auto" />
-                        <RowDefinition Height="*" />
-                        <RowDefinition Height="Auto" />
-                    </Grid.RowDefinitions>
-                    <StackPanel>
-                        <TextBlock Text="YOUR PROMPT" Foreground="{StaticResource Muted}"
-                                   FontSize="11" FontWeight="Bold" />
-                        <TextBlock Text="Choose an image to scroll" Foreground="{StaticResource Ink}"
-                                   FontSize="20" FontWeight="SemiBold" Margin="0,5,0,0" />
-                    </StackPanel>
-
-                    <Grid Grid.Row="1" Margin="0,16,0,14">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="0.9*" />
-                            <ColumnDefinition Width="12" />
-                            <ColumnDefinition Width="1.1*" />
-                        </Grid.ColumnDefinitions>
-                        <Border Grid.Column="0" Background="#F4F8FC" CornerRadius="14"
-                                ClipToBounds="True">
-                            <Canvas ClipToBounds="True">
-                                <Image x:Name="PreviewImage"
-                                       Width="{Binding ActualWidth, RelativeSource={RelativeSource AncestorType=Canvas}}"
-                                       Stretch="Uniform"
-                                       HorizontalAlignment="Left"
-                                       VerticalAlignment="Top" />
-                            </Canvas>
-                        </Border>
-                        <Border Grid.Column="2" Background="#F8FAFD" CornerRadius="14" Padding="14">
-                            <Grid>
-                                <Grid.RowDefinitions>
-                                    <RowDefinition Height="Auto" />
-                                    <RowDefinition Height="*" />
-                                </Grid.RowDefinitions>
-                                <Grid Margin="0,0,0,8">
-                                    <TextBlock Text="PLAYLIST" Foreground="{StaticResource Muted}"
-                                               FontSize="11" FontWeight="Bold" />
-                                    <TextBlock x:Name="PlaylistCountText" Text="0 images"
-                                               Foreground="{StaticResource Muted}" FontSize="11"
-                                               HorizontalAlignment="Right" />
-                                </Grid>
-                                <ListBox x:Name="PlaylistListBox" Grid.Row="1"
-                                         Background="White" BorderThickness="0"
-                                         SelectionChanged="PlaylistListBox_SelectionChanged">
-                                    <ListBox.ItemContainerStyle>
-                                        <Style TargetType="ListBoxItem">
-                                            <Setter Property="HorizontalContentAlignment" Value="Stretch" />
-                                            <Setter Property="Padding" Value="6,4" />
-                                        </Style>
-                                    </ListBox.ItemContainerStyle>
-                                    <ListBox.ItemTemplate>
-                                        <DataTemplate>
-                                            <Grid Margin="2,1">
-                                                <Grid.ColumnDefinitions>
-                                                    <ColumnDefinition Width="*" />
-                                                    <ColumnDefinition Width="Auto" />
-                                                </Grid.ColumnDefinitions>
-                                                <StackPanel VerticalAlignment="Center">
-                                                    <TextBlock Text="{Binding Name}" Foreground="#253651"
-                                                               FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
-                                                    <TextBlock Text="{Binding Dimensions}" Foreground="{StaticResource Muted}"
-                                                               FontSize="11" Margin="0,2,0,0" />
-                                                </StackPanel>
-                                                <Button Grid.Column="1" Content="×" Width="26" Height="26"
-                                                        Margin="8,0,0,0" Padding="0"
-                                                        Background="Transparent" BorderThickness="0"
-                                                        Foreground="#75839A" FontSize="17"
-                                                        FontWeight="SemiBold" Cursor="Hand"
-                                                        ToolTip="Remove from playlist"
-                                                        Click="RemovePlaylistItemButton_Click" />
-                                            </Grid>
-                                        </DataTemplate>
-                                    </ListBox.ItemTemplate>
-                                </ListBox>
-                            </Grid>
-                        </Border>
-                    </Grid>
-
-                    <Grid Grid.Row="2">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="*" />
-                            <ColumnDefinition Width="Auto" />
-                        </Grid.ColumnDefinitions>
-                        <StackPanel VerticalAlignment="Center">
-                            <TextBlock x:Name="ImageNameText" Text="No image selected"
-                                       Foreground="{StaticResource Ink}" FontWeight="SemiBold"
-                                       TextTrimming="CharacterEllipsis" />
-                            <TextBlock x:Name="ImageDetailsText" Text="Add a tall image to get started"
-                                       Foreground="{StaticResource Muted}" FontSize="12" Margin="0,4,0,0" />
-                        </StackPanel>
-                        <Button Grid.Column="1" Content="Add images" Margin="12,0,0,0"
-                                VerticalAlignment="Center"
-                                Style="{StaticResource SecondaryButton}" Click="BrowseButton_Click" />
-                    </Grid>
-                </Grid>
-            </Border>
-
-            <Border Grid.Column="0" Style="{StaticResource Card}">
+            <Border x:Name="PresentationSettingsPanel" Grid.Column="0" Width="300"
+                    Margin="0,0,16,0" Style="{StaticResource Card}" Visibility="Collapsed">
                 <Grid>
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto" />
                         <RowDefinition Height="Auto" />
                         <RowDefinition Height="*" />
-                        <RowDefinition Height="Auto" />
                     </Grid.RowDefinitions>
                     <StackPanel>
                         <TextBlock Text="PRESENTATION" Foreground="{StaticResource Muted}"
@@ -227,7 +137,7 @@
                             <TextBlock Text="↑ / ↓" Foreground="#3569F6" FontSize="12"
                                        FontWeight="SemiBold" Margin="0,4" />
                             <TextBlock Grid.Column="1" Text="Play in direction; press again to pause"
-                                       Foreground="#34435C" FontSize="12" Margin="0,4" />
+                                       Foreground="#34435C" FontSize="12" Margin="0,4" TextWrapping="Wrap" />
                             <TextBlock Grid.Row="1" Text="F / F11" Foreground="#3569F6"
                                        FontSize="12" FontWeight="SemiBold" Margin="0,4" />
                             <TextBlock Grid.Row="1" Grid.Column="1" Text="Toggle fullscreen"
@@ -246,10 +156,117 @@
                                        Foreground="#34435C" FontSize="12" Margin="0,4" />
                         </Grid>
                     </StackPanel>
+                </Grid>
+            </Border>
 
-                    <Button Grid.Row="3" Content="Start presenting    →" Height="52"
-                            Background="{StaticResource Blue}" Foreground="White" BorderThickness="0"
-                            FontSize="14" FontWeight="Bold" Cursor="Hand" Click="StartButton_Click">
+                    <Border x:Name="ImagePromptPanel" Grid.Column="2"
+                        Margin="8,0,0,0" Style="{StaticResource Card}">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                        <RowDefinition Height="Auto" />
+                    </Grid.RowDefinitions>
+                    <StackPanel>
+                        <TextBlock Text="IMAGE PROMPT" Foreground="{StaticResource Muted}"
+                                   FontSize="11" FontWeight="Bold" />
+                        <TextBlock Text="Choose an image to scroll" Foreground="{StaticResource Ink}"
+                                   FontSize="20" FontWeight="SemiBold" Margin="0,5,0,0" />
+                    </StackPanel>
+
+                    <Grid Grid.Row="1" Margin="0,16,0,0">
+                        <Grid Margin="0,14,0,0">
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="*" />
+                                    <RowDefinition Height="Auto" />
+                                </Grid.RowDefinitions>
+                                <Grid Margin="0,0,0,14">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="0.9*" />
+                                        <ColumnDefinition Width="12" />
+                                        <ColumnDefinition Width="1.1*" />
+                                    </Grid.ColumnDefinitions>
+                                    <Border Grid.Column="0" Background="#F4F8FC" CornerRadius="14"
+                                            ClipToBounds="True">
+                                        <Canvas ClipToBounds="True">
+                                            <Image x:Name="PreviewImage"
+                                                   Width="{Binding ActualWidth, RelativeSource={RelativeSource AncestorType=Canvas}}"
+                                                   Stretch="Uniform"
+                                                   HorizontalAlignment="Left"
+                                                   VerticalAlignment="Top" />
+                                        </Canvas>
+                                    </Border>
+                                    <Border Grid.Column="2" Background="#F8FAFD" CornerRadius="14" Padding="14">
+                                        <Grid>
+                                            <Grid.RowDefinitions>
+                                                <RowDefinition Height="Auto" />
+                                                <RowDefinition Height="*" />
+                                            </Grid.RowDefinitions>
+                                            <Grid Margin="0,0,0,8">
+                                                <TextBlock Text="PLAYLIST" Foreground="{StaticResource Muted}"
+                                                           FontSize="11" FontWeight="Bold" />
+                                                <TextBlock x:Name="PlaylistCountText" Text="0 images"
+                                                           Foreground="{StaticResource Muted}" FontSize="11"
+                                                           HorizontalAlignment="Right" />
+                                            </Grid>
+                                            <ListBox x:Name="PlaylistListBox" Grid.Row="1"
+                                                     Background="White" BorderThickness="0"
+                                                     SelectionChanged="PlaylistListBox_SelectionChanged">
+                                                <ListBox.ItemContainerStyle>
+                                                    <Style TargetType="ListBoxItem">
+                                                        <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+                                                        <Setter Property="Padding" Value="6,4" />
+                                                    </Style>
+                                                </ListBox.ItemContainerStyle>
+                                                <ListBox.ItemTemplate>
+                                                    <DataTemplate>
+                                                        <Grid Margin="2,1">
+                                                            <Grid.ColumnDefinitions>
+                                                                <ColumnDefinition Width="*" />
+                                                                <ColumnDefinition Width="Auto" />
+                                                            </Grid.ColumnDefinitions>
+                                                            <StackPanel VerticalAlignment="Center">
+                                                                <TextBlock Text="{Binding Name}" Foreground="#253651"
+                                                                           FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                                                                <TextBlock Text="{Binding Dimensions}" Foreground="{StaticResource Muted}"
+                                                                           FontSize="11" Margin="0,2,0,0" />
+                                                            </StackPanel>
+                                                            <Button Grid.Column="1" Content="×" Width="26" Height="26"
+                                                                    Margin="8,0,0,0" Padding="0"
+                                                                    Background="Transparent" BorderThickness="0"
+                                                                    Foreground="#75839A" FontSize="17"
+                                                                    FontWeight="SemiBold" Cursor="Hand"
+                                                                    ToolTip="Remove from playlist"
+                                                                    Click="RemovePlaylistItemButton_Click" />
+                                                        </Grid>
+                                                    </DataTemplate>
+                                                </ListBox.ItemTemplate>
+                                            </ListBox>
+                                        </Grid>
+                                    </Border>
+                                </Grid>
+                                <Grid Grid.Row="1">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel VerticalAlignment="Center">
+                                        <TextBlock x:Name="ImageNameText" Text="No image selected"
+                                                   Foreground="{StaticResource Ink}" FontWeight="SemiBold"
+                                                   TextTrimming="CharacterEllipsis" />
+                                        <TextBlock x:Name="ImageDetailsText" Text="Add a tall image to get started"
+                                                   Foreground="{StaticResource Muted}" FontSize="12" Margin="0,4,0,0" />
+                                    </StackPanel>
+                                    <Button Grid.Column="1" Content="Add images" Margin="12,0,0,0"
+                                            VerticalAlignment="Center"
+                                            Style="{StaticResource SecondaryButton}" Click="BrowseButton_Click" />
+                                </Grid>
+                        </Grid>
+                    </Grid>
+                    <Button Grid.Row="2" Content="Start presenting    →" Height="52"
+                            Margin="0,14,0,0" Background="{StaticResource Blue}"
+                            Foreground="White" BorderThickness="0" FontSize="14"
+                            FontWeight="Bold" Cursor="Hand" Click="StartImageButton_Click">
                         <Button.Template>
                             <ControlTemplate TargetType="Button">
                                 <Border Background="{TemplateBinding Background}" CornerRadius="13">
@@ -258,6 +275,157 @@
                             </ControlTemplate>
                         </Button.Template>
                     </Button>
+                </Grid>
+            </Border>
+                    <Border x:Name="TeleprompterPanel" Grid.Column="1"
+                        Margin="0,0,8,0" Style="{StaticResource Card}">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                        <RowDefinition Height="Auto" />
+                    </Grid.RowDefinitions>
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <StackPanel>
+                            <TextBlock Text="TELEPROMPTER TEXT" Foreground="{StaticResource Muted}"
+                                       FontSize="11" FontWeight="Bold" />
+                            <TextBlock Text="Write and style your script" Foreground="{StaticResource Ink}"
+                                       FontSize="20" FontWeight="SemiBold" Margin="0,5,0,0" />
+                        </StackPanel>
+                        <Button x:Name="ImagePromptToggleButton" Grid.Column="1"
+                                Padding="8,4" VerticalAlignment="Top"
+                                Style="{StaticResource SecondaryButton}"
+                                ToolTip="Hide playlist"
+                                AutomationProperties.Name="Hide playlist"
+                                Click="ImagePromptToggleButton_Click">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock x:Name="ImagePromptToggleLabel" Text="Hide playlist"
+                                           VerticalAlignment="Center" />
+                                <TextBlock x:Name="ImagePromptToggleArrow" Text="→"
+                                           FontSize="18" Margin="6,0,0,0"
+                                           VerticalAlignment="Center" />
+                            </StackPanel>
+                        </Button>
+                    </Grid>
+
+                    <WrapPanel Grid.Row="1" Margin="0,14,0,10" VerticalAlignment="Center">
+                        <ComboBox x:Name="PromptFontFamilyComboBox" Width="122" Height="30"
+                                  Margin="0,0,6,4"
+                                  VerticalContentAlignment="Center"
+                                  ToolTip="Font family"
+                                  SelectionChanged="PromptFontFamilyComboBox_SelectionChanged" />
+                        <ComboBox x:Name="PromptFontSizeComboBox" Width="54" Height="30"
+                                  Margin="0,0,4,4" IsEditable="True" IsTextSearchEnabled="False"
+                                  VerticalContentAlignment="Center"
+                                  ToolTip="Font size in points (8-72)"
+                                  SelectionChanged="PromptFontSizeComboBox_SelectionChanged"
+                                  PreviewKeyDown="PromptFontSizeComboBox_PreviewKeyDown"
+                                  LostKeyboardFocus="PromptFontSizeComboBox_LostKeyboardFocus" />
+                        <Button x:Name="DecreaseFontSizeButton" Content="A−" Width="30" Height="30"
+                                Margin="0,0,2,4" FontSize="10" ToolTip="Decrease font size"
+                                AutomationProperties.Name="Decrease font size"
+                                Click="FontSizeAdjustButton_Click" />
+                        <Button x:Name="IncreaseFontSizeButton" Content="A+" Width="30" Height="30"
+                                Margin="0,0,4,4" FontSize="10" ToolTip="Increase font size"
+                                AutomationProperties.Name="Increase font size"
+                                Click="FontSizeAdjustButton_Click" />
+                        <ToggleButton x:Name="BoldStyleButton" Content="B" Width="30" Height="30"
+                                      Margin="0,0,2,4" FontWeight="Bold"
+                                      ToolTip="Bold" AutomationProperties.Name="Bold text"
+                                      Checked="PromptTextStyle_Toggled"
+                                      Unchecked="PromptTextStyle_Toggled" />
+                        <ToggleButton x:Name="ItalicStyleButton" Content="I" Width="30" Height="30"
+                                      Margin="0,0,2,4" FontStyle="Italic"
+                                      ToolTip="Italic" AutomationProperties.Name="Italic text"
+                                      Checked="PromptTextStyle_Toggled"
+                                      Unchecked="PromptTextStyle_Toggled" />
+                        <ToggleButton x:Name="UnderlineStyleButton" Width="30" Height="30"
+                                      Margin="0,0,4,4" ToolTip="Underline"
+                                      AutomationProperties.Name="Underline text"
+                                      Checked="PromptTextStyle_Toggled"
+                                      Unchecked="PromptTextStyle_Toggled">
+                            <TextBlock Text="U" FontWeight="SemiBold"
+                                       TextDecorations="Underline" HorizontalAlignment="Center" />
+                        </ToggleButton>
+                        <Button x:Name="PromptTextColorPickerButton" Width="30" Height="30"
+                                Margin="0,0,4,4" Padding="3"
+                                ToolTip="Choose text color"
+                                Click="PromptTextColorPickerButton_Click">
+                            <StackPanel VerticalAlignment="Center">
+                                <TextBlock Text="A" FontWeight="Bold" HorizontalAlignment="Center" />
+                                <Border x:Name="PromptTextColorSwatch" Height="3" Width="18"
+                                        Background="#000000" />
+                            </StackPanel>
+                        </Button>
+                        <ComboBox x:Name="PromptTextAlignmentComboBox" Width="88" Height="30"
+                                  Margin="0,0,0,4"
+                                  VerticalContentAlignment="Center"
+                                  SelectionChanged="PromptTextAlignmentComboBox_SelectionChanged">
+                            <ComboBoxItem Content="Left" Tag="Left" />
+                            <ComboBoxItem Content="Center" Tag="Center" />
+                            <ComboBoxItem Content="Right" Tag="Right" />
+                        </ComboBox>
+                        <Button x:Name="PromptBackgroundColorPickerButton" Width="30" Height="30"
+                                Margin="4,0,2,4" Padding="4"
+                                ToolTip="Choose background color"
+                                AutomationProperties.Name="Choose background color"
+                                Click="PromptBackgroundColorPickerButton_Click">
+                            <Border x:Name="PromptBackgroundColorSwatch" Width="18" Height="18"
+                                    Background="#FFFFFF" BorderBrush="#75839A" BorderThickness="1" />
+                        </Button>
+                        <Button x:Name="UseGradientBackgroundButton" Content="↺" Width="30" Height="30"
+                                Margin="0,0,0,4" Padding="0" FontSize="17"
+                                Visibility="Collapsed" ToolTip="Restore gradient background"
+                                AutomationProperties.Name="Restore gradient background"
+                                Click="UseGradientBackgroundButton_Click" />
+                    </WrapPanel>
+
+                    <Border x:Name="TextEditorPreviewBorder" Grid.Row="2"
+                            Background="#FFFFFF" BorderBrush="#E1E9F4" BorderThickness="1"
+                            CornerRadius="8" ClipToBounds="True">
+                        <RichTextBox x:Name="PromptTextBox"
+                                 AcceptsReturn="True" AcceptsTab="True"
+                                 VerticalScrollBarVisibility="Auto"
+                                 HorizontalScrollBarVisibility="Disabled"
+                                 FontSize="16" Foreground="#000000"
+                                 Background="Transparent" BorderThickness="0"
+                                 Padding="14" SpellCheck.IsEnabled="True"
+                                 TextChanged="PromptTextBox_TextChanged"
+                                 SelectionChanged="PromptTextBox_SelectionChanged">
+                            <FlowDocument PagePadding="0">
+                                <Paragraph Margin="0" />
+                            </FlowDocument>
+                        </RichTextBox>
+                    </Border>
+
+                    <Grid Grid.Row="3" Margin="0,14,0,0">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <TextBlock x:Name="PromptTextCountText" Text="0 characters"
+                                   Foreground="{StaticResource Muted}" FontSize="11"
+                                   VerticalAlignment="Center" />
+                        <Button Grid.Column="1" Content="Present text" Height="52"
+                                Padding="22,0" Background="{StaticResource Blue}"
+                                Foreground="White" BorderThickness="0" FontSize="14"
+                                FontWeight="Bold" Cursor="Hand"
+                                Click="StartTextButton_Click">
+                            <Button.Template>
+                                <ControlTemplate TargetType="Button">
+                                    <Border Background="{TemplateBinding Background}" CornerRadius="13"
+                                            Padding="{TemplateBinding Padding}">
+                                        <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                    </Border>
+                                </ControlTemplate>
+                            </Button.Template>
+                        </Button>
+                    </Grid>
                 </Grid>
             </Border>
         </Grid>
