@@ -73,10 +73,6 @@ public partial class PresentationWindow : Window
 
         switch (e.Key)
         {
-            case Key.Space:
-                TogglePlayback();
-                e.Handled = true;
-                break;
             case Key.F:
             case Key.F11:
                 ToggleFullscreen();
