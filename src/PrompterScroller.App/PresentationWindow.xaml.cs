@@ -36,6 +36,7 @@ public partial class PresentationWindow : Window
         };
         _scrollTimer.Tick += ScrollTimer_Tick;
         Loaded += PresentationWindow_Loaded;
+        StateChanged += PresentationWindow_StateChanged;
         Closed += PresentationWindow_Closed;
     }
 
@@ -47,6 +48,18 @@ public partial class PresentationWindow : Window
     private void PresentationWindow_Closed(object? sender, EventArgs e)
     {
         _scrollTimer.Stop();
+    }
+
+    private void PresentationWindow_StateChanged(object? sender, EventArgs e)
+    {
+        if (WindowState != WindowState.Minimized)
+        {
+            Dispatcher.BeginInvoke(DispatcherPriority.Loaded, new Action(() =>
+            {
+                PromptScrollViewer.UpdateLayout();
+                UpdateImageWidth();
+            }));
+        }
     }
 
     private void ScrollTimer_Tick(object? sender, EventArgs e)
