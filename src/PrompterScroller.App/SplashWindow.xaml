@@ -17,11 +17,19 @@
                 Padding="12,7"
                 Background="#B3003B78"
                 CornerRadius="10">
-            <TextBlock x:Name="UpdateStatusText"
-                       Text="Checking for updates..."
-                       Foreground="White"
-                       FontSize="13"
-                       FontWeight="SemiBold" />
+            <StackPanel Orientation="Horizontal">
+                <Image x:Name="LoadingIndicator"
+                       Width="18"
+                       Height="18"
+                       Margin="0,0,8,0"
+                       Stretch="Uniform" />
+                <TextBlock x:Name="UpdateStatusText"
+                           Text="Checking for updates..."
+                           Foreground="White"
+                           FontSize="13"
+                           FontWeight="SemiBold"
+                           VerticalAlignment="Center" />
+            </StackPanel>
         </Border>
     </Grid>
 </Window>
