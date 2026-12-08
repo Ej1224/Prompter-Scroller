@@ -1,4 +1,5 @@
 ﻿using System.Windows;
+using Application = System.Windows.Application;
 using Velopack;
 
 namespace PrompterScroller.App;
@@ -20,6 +21,7 @@ public partial class App : Application
         splashWindow.Show();
         splashWindow.ContentRendered += async (_, _) =>
         {
+            await splashWindow.CheckForUpdatesAsync();
             await Task.Delay(TimeSpan.FromSeconds(3));
 
             var mainWindow = new MainWindow();

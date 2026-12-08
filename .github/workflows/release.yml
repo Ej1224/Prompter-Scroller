@@ -57,7 +57,7 @@ jobs:
       - name: Package and publish release
         shell: pwsh
         run: |
-          vpk pack --packId Ej1224.PrompterScroller --packVersion $env:APP_VERSION --packDir publish --mainExe PrompterScroller.App.exe --packTitle "Prompter Scroller" --runtime win-x64
+          vpk pack --packId PrompterScroller --packVersion $env:APP_VERSION --packDir publish --mainExe PrompterScroller.App.exe --packTitle "Prompter Scroller" --runtime win-x64
           if ($LASTEXITCODE -ne 0) {
             exit $LASTEXITCODE
           }

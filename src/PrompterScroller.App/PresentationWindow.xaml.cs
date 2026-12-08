@@ -1,18 +1,28 @@
+using System.IO;
 using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Documents;
 using System.Windows.Input;
+using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using System.Windows.Threading;
 using PrompterScroller.Core;
+using Brush = System.Windows.Media.Brush;
+using Brushes = System.Windows.Media.Brushes;
+using FontFamily = System.Windows.Media.FontFamily;
+using KeyEventArgs = System.Windows.Input.KeyEventArgs;
 
 namespace PrompterScroller.App;
 
 public partial class PresentationWindow : Window
 {
-    private const double ManualScrollStep = 60;
     private const double SpeedStep = 5;
+    private const double TextFontScale = 2.375;
 
     private readonly DispatcherTimer _scrollTimer;
+    private readonly PrompterSession? _textSession;
     private double _speedPixelsPerSecond;
+    private int _scrollDirection = 1;
     private WindowState _previousWindowState;
     private WindowStyle _previousWindowStyle;
     private bool _isFullscreen;
@@ -21,14 +31,57 @@ public partial class PresentationWindow : Window
     {
         InitializeComponent();
         _speedPixelsPerSecond = session.SpeedPixelsPerSecond;
+        _textSession = session.ImagePath is null ? session : null;
 
-        var image = new BitmapImage();
-        image.BeginInit();
-        image.UriSource = new Uri(session.ImagePath);
-        image.CacheOption = BitmapCacheOption.OnLoad;
-        image.EndInit();
-        image.Freeze();
-        PromptImage.Source = image;
+        if (session.ImagePath is { } imagePath)
+        {
+            var image = new BitmapImage();
+            image.BeginInit();
+            image.UriSource = new Uri(imagePath);
+            image.CacheOption = BitmapCacheOption.OnLoad;
+            image.EndInit();
+            image.Freeze();
+            PromptImage.Source = image;
+        }
+        else
+        {
+            Background = Brushes.White;
+            PromptImage.Visibility = Visibility.Collapsed;
+            PromptText.Text = session.TextContent;
+            PromptText.FontFamily = new FontFamily(session.FontFamilyName);
+            PromptText.FontWeight = session.IsBold ? FontWeights.Bold : FontWeights.Normal;
+            PromptText.FontStyle = session.IsItalic ? FontStyles.Italic : FontStyles.Normal;
+            PromptText.FontSize = session.FontSize * TextFontScale;
+            PromptText.TextDecorations = session.IsUnderline
+                ? TextDecorations.Underline
+                : new TextDecorationCollection();
+            PromptText.Foreground = new BrushConverter().ConvertFromString(session.TextColorHex) as Brush
+                                    ?? Brushes.Black;
+            PromptText.TextAlignment = session.TextAlignment switch
+            {
+                PromptTextAlignment.Left => System.Windows.TextAlignment.Left,
+                PromptTextAlignment.Right => System.Windows.TextAlignment.Right,
+                _ => System.Windows.TextAlignment.Center
+            };
+            PromptScrollViewer.Background = Brushes.Transparent;
+                if (session.FormattedParagraphs is { Count: > 0 } formattedParagraphs)
+                {
+                    PromptText.Visibility = Visibility.Collapsed;
+                    RenderFormattedParagraphs(formattedParagraphs, session);
+                }
+                else
+                {
+                    PromptText.Visibility = Visibility.Visible;
+                }
+
+            var backgroundBrush = session.UseDefaultBackgroundGradient
+                ? CreateDefaultBackgroundGradient()
+                : new BrushConverter().ConvertFromString(session.TextBackgroundColorHex) as Brush
+                  ?? Brushes.White;
+            PresentationBackgroundColor.Background = backgroundBrush;
+            PresentationBackgroundColor.Visibility = Visibility.Visible;
+
+        }
 
         _scrollTimer = new DispatcherTimer(DispatcherPriority.Render)
         {
@@ -36,6 +89,7 @@ public partial class PresentationWindow : Window
         };
         _scrollTimer.Tick += ScrollTimer_Tick;
         Loaded += PresentationWindow_Loaded;
+        StateChanged += PresentationWindow_StateChanged;
         Closed += PresentationWindow_Closed;
     }
 
@@ -49,14 +103,251 @@ public partial class PresentationWindow : Window
         _scrollTimer.Stop();
     }
 
+    public void UpdateTextPrompt(string text, IReadOnlyList<PromptTextParagraph> paragraphs)
+    {
+        if (_textSession is null)
+        {
+            return;
+        }
+
+        var scrollOffset = PromptScrollViewer.VerticalOffset;
+        PromptText.Text = text;
+        if (paragraphs.Count > 0)
+        {
+            PromptText.Visibility = Visibility.Collapsed;
+            RenderFormattedParagraphs(paragraphs, _textSession);
+        }
+        else
+        {
+            PromptTextContentPanel.Children.Clear();
+            PromptTextContentPanel.Visibility = Visibility.Collapsed;
+            PromptText.Visibility = Visibility.Visible;
+        }
+
+        PromptScrollViewer.UpdateLayout();
+        var maxOffset = Math.Max(0, PromptScrollViewer.ExtentHeight - PromptScrollViewer.ViewportHeight);
+        PromptScrollViewer.ScrollToVerticalOffset(Math.Clamp(scrollOffset, 0, maxOffset));
+    }
+
+    public void ReturnToPresentation()
+    {
+        Show();
+        Activate();
+    }
+
+    private void PresentationWindow_StateChanged(object? sender, EventArgs e)
+    {
+        if (WindowState != WindowState.Minimized)
+        {
+            Dispatcher.BeginInvoke(DispatcherPriority.Loaded, new Action(() =>
+            {
+                PromptScrollViewer.UpdateLayout();
+                UpdateImageWidth();
+            }));
+        }
+    }
+
+    private void RenderFormattedParagraphs(
+        IReadOnlyList<PromptTextParagraph> paragraphs,
+        PrompterSession session)
+    {
+        PromptTextContentPanel.Children.Clear();
+        for (var paragraphIndex = 0; paragraphIndex < paragraphs.Count; paragraphIndex++)
+        {
+            PromptTextContentPanel.Children.Add(CreateFormattedParagraphBlock(
+                paragraphs[paragraphIndex],
+                session,
+                PromptScrollViewer.ViewportWidth,
+                paragraphIndex,
+                paragraphs.Count));
+        }
+
+        PromptTextContentPanel.Visibility = Visibility.Visible;
+    }
+
+    internal static BitmapSource RenderTextAsImage(PrompterSession session, Window owner)
+    {
+        var screen = System.Windows.Forms.Screen.FromHandle(
+            new System.Windows.Interop.WindowInteropHelper(owner).Handle);
+        var dpiScale = VisualTreeHelper.GetDpi(owner).DpiScaleX;
+        var imageWidth = screen.WorkingArea.Width / dpiScale;
+        var paragraphs = session.FormattedParagraphs;
+        if (paragraphs is null || paragraphs.Count == 0)
+        {
+            paragraphs =
+            [
+                new PromptTextParagraph(
+                    session.TextAlignment,
+                    [new PromptTextRun(
+                        session.TextContent ?? string.Empty,
+                        session.FontFamilyName,
+                        session.FontSize,
+                        session.IsBold,
+                        session.IsItalic,
+                        session.IsUnderline,
+                        session.TextColorHex)])
+            ];
+        }
+
+        var content = new StackPanel { Width = imageWidth };
+        for (var paragraphIndex = 0; paragraphIndex < paragraphs.Count; paragraphIndex++)
+        {
+            content.Children.Add(CreateFormattedParagraphBlock(
+                paragraphs[paragraphIndex],
+                session,
+                imageWidth,
+                paragraphIndex,
+                paragraphs.Count));
+        }
+
+        var background = session.UseDefaultBackgroundGradient
+            ? CreateDefaultBackgroundGradient()
+            : new BrushConverter().ConvertFromString(session.TextBackgroundColorHex) as Brush
+              ?? Brushes.White;
+        var imageRoot = new Border
+        {
+            Width = imageWidth,
+            Background = background,
+            Child = content
+        };
+        imageRoot.Measure(new System.Windows.Size(imageWidth, double.PositiveInfinity));
+        var imageHeight = Math.Ceiling(imageRoot.DesiredSize.Height);
+        if (!double.IsFinite(imageHeight) || imageHeight <= 0 || imageHeight > int.MaxValue)
+        {
+            throw new InvalidOperationException("The text is too large to export as a single image.");
+        }
+
+        imageRoot.Arrange(new Rect(0, 0, imageWidth, imageHeight));
+        imageRoot.UpdateLayout();
+
+        var bitmap = new RenderTargetBitmap(
+            (int)Math.Ceiling(imageWidth * dpiScale),
+            (int)Math.Ceiling(imageHeight * dpiScale),
+            96 * dpiScale,
+            96 * dpiScale,
+            PixelFormats.Pbgra32);
+        bitmap.Render(imageRoot);
+        bitmap.Freeze();
+        return bitmap;
+    }
+
+    internal static string? SaveTextAsImage(PrompterSession session, Window owner)
+    {
+        var image = RenderTextAsImage(session, owner);
+        var dialog = new Microsoft.Win32.SaveFileDialog
+        {
+            Title = "Save teleprompter text as an image",
+            Filter = "PNG image (*.png)|*.png",
+            DefaultExt = ".png",
+            AddExtension = true,
+            FileName = "Teleprompter.png",
+            OverwritePrompt = true,
+            CheckPathExists = true
+        };
+
+        if (dialog.ShowDialog(owner) != true)
+        {
+            return null;
+        }
+
+        var imagePath = dialog.FileName;
+        if (!string.Equals(Path.GetExtension(imagePath), ".png", StringComparison.OrdinalIgnoreCase))
+        {
+            imagePath = Path.ChangeExtension(imagePath, ".png");
+        }
+
+        var encoder = new PngBitmapEncoder();
+        encoder.Frames.Add(BitmapFrame.Create(image));
+        using (var output = File.Create(imagePath))
+        {
+            encoder.Save(output);
+        }
+
+        return imagePath;
+    }
+
+    private static TextBlock CreateFormattedParagraphBlock(
+        PromptTextParagraph paragraph,
+        PrompterSession session,
+        double containerWidth,
+        int paragraphIndex,
+        int paragraphCount)
+    {
+        var textBlock = new TextBlock
+        {
+            FontFamily = new FontFamily(session.FontFamilyName),
+            FontSize = session.FontSize * TextFontScale,
+            FontWeight = session.IsBold ? FontWeights.Bold : FontWeights.Normal,
+            FontStyle = session.IsItalic ? FontStyles.Italic : FontStyles.Normal,
+            Foreground = new BrushConverter().ConvertFromString(session.TextColorHex) as Brush
+                        ?? Brushes.Black,
+            TextWrapping = TextWrapping.Wrap,
+            TextAlignment = paragraph.Alignment switch
+            {
+                PromptTextAlignment.Left => System.Windows.TextAlignment.Left,
+                PromptTextAlignment.Right => System.Windows.TextAlignment.Right,
+                _ => System.Windows.TextAlignment.Center
+            },
+            Width = Math.Max(0, containerWidth - 96),
+            Margin = new Thickness(48, paragraphIndex == 0 ? 42 : 0, 48,
+                paragraphIndex == paragraphCount - 1 ? 42 : 24)
+        };
+
+        foreach (var run in paragraph.Runs)
+        {
+            if (run.IsLineBreak)
+            {
+                textBlock.Inlines.Add(new LineBreak());
+                continue;
+            }
+
+            var runForeground = new BrushConverter().ConvertFromString(run.ForegroundHex) as Brush
+                                ?? Brushes.Black;
+            textBlock.Inlines.Add(new Run(run.Text)
+            {
+                FontFamily = new FontFamily(run.FontFamilyName),
+                FontSize = run.FontSize * TextFontScale,
+                FontWeight = run.IsBold ? FontWeights.Bold : FontWeights.Normal,
+                FontStyle = run.IsItalic ? FontStyles.Italic : FontStyles.Normal,
+                TextDecorations = run.IsUnderline
+                    ? TextDecorations.Underline
+                    : new TextDecorationCollection(),
+                Foreground = runForeground
+            });
+        }
+
+        if (paragraph.Runs.Count == 0)
+        {
+            textBlock.Inlines.Add(new Run(" "));
+        }
+
+        return textBlock;
+    }
+
+    internal static Brush CreateDefaultBackgroundGradient()
+    {
+        return new LinearGradientBrush(
+            new GradientStopCollection
+            {
+                new(System.Windows.Media.Color.FromRgb(77, 190, 238), 0),
+                new(System.Windows.Media.Color.FromRgb(204, 239, 255), 0.3),
+                new(Colors.White, 0.5),
+                new(System.Windows.Media.Color.FromRgb(204, 239, 255), 0.7),
+                new(System.Windows.Media.Color.FromRgb(77, 190, 238), 1)
+            },
+            new System.Windows.Point(0, 0.5),
+            new System.Windows.Point(1, 0.5));
+    }
+
     private void ScrollTimer_Tick(object? sender, EventArgs e)
     {
         var maxOffset = Math.Max(0, PromptScrollViewer.ExtentHeight - PromptScrollViewer.ViewportHeight);
         var nextOffset = PromptScrollViewer.VerticalOffset +
-                         _speedPixelsPerSecond * _scrollTimer.Interval.TotalSeconds;
-        PromptScrollViewer.ScrollToVerticalOffset(Math.Min(maxOffset, nextOffset));
+                         _scrollDirection * _speedPixelsPerSecond * _scrollTimer.Interval.TotalSeconds;
+        PromptScrollViewer.ScrollToVerticalOffset(Math.Clamp(nextOffset, 0, maxOffset));
 
-        if (nextOffset >= maxOffset)
+        if ((_scrollDirection > 0 && nextOffset >= maxOffset) ||
+            (_scrollDirection < 0 && nextOffset <= 0))
         {
             _scrollTimer.Stop();
         }
@@ -93,6 +384,7 @@ public partial class PresentationWindow : Window
                 e.Handled = true;
                 break;
             case Key.Home:
+                _scrollDirection = 1;
                 PromptScrollViewer.ScrollToTop();
                 _scrollTimer.Start();
                 e.Handled = true;
@@ -104,16 +396,10 @@ public partial class PresentationWindow : Window
     {
         if (isRepeat)
         {
-            ScrollManually(key == Key.Up ? -ManualScrollStep : ManualScrollStep);
             return;
         }
 
-        TogglePlayback();
-    }
-
-    private void ScrollManually(double offset)
-    {
-        PromptScrollViewer.ScrollToVerticalOffset(PromptScrollViewer.VerticalOffset + offset);
+        TogglePlayback(key == Key.Up ? -1 : 1);
     }
 
     private void AdjustSpeed(double adjustment)
@@ -134,19 +420,39 @@ public partial class PresentationWindow : Window
         if (PromptScrollViewer.ViewportWidth > 0)
         {
             PromptImage.Width = PromptScrollViewer.ViewportWidth;
+            PromptText.Width = PromptScrollViewer.ViewportWidth;
+            PromptTextContentPanel.Width = PromptScrollViewer.ViewportWidth;
+            var paragraphWidth = Math.Max(0, PromptScrollViewer.ViewportWidth - 96);
+            foreach (var textBlock in PromptTextContentPanel.Children.OfType<TextBlock>())
+            {
+                textBlock.Width = paragraphWidth;
+            }
         }
     }
 
-    private void TogglePlayback()
+    private void TogglePlayback(int direction)
     {
         if (_scrollTimer.IsEnabled)
         {
-            _scrollTimer.Stop();
+            if (_scrollDirection == direction)
+            {
+                _scrollTimer.Stop();
+            }
+            else
+            {
+                _scrollDirection = direction;
+            }
+
             return;
         }
 
         var maxOffset = Math.Max(0, PromptScrollViewer.ExtentHeight - PromptScrollViewer.ViewportHeight);
-        if (PromptScrollViewer.VerticalOffset >= maxOffset)
+        _scrollDirection = direction;
+        if (direction < 0 && PromptScrollViewer.VerticalOffset <= 0)
+        {
+            PromptScrollViewer.ScrollToBottom();
+        }
+        else if (direction > 0 && PromptScrollViewer.VerticalOffset >= maxOffset)
         {
             PromptScrollViewer.ScrollToTop();
         }
@@ -154,7 +460,7 @@ public partial class PresentationWindow : Window
         _scrollTimer.Start();
     }
 
-    private void ToggleFullscreen()
+    internal void ToggleFullscreen()
     {
         if (_isFullscreen)
         {

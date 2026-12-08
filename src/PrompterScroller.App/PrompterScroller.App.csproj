@@ -11,6 +11,9 @@
     <Resource Include="..\Assets\Glossy MICT Southville Emblem Splash.png">
       <Link>Assets\SplashScreen.png</Link>
     </Resource>
+    <Resource Include="..\Assets\Loading.gif">
+      <Link>Assets\Loading.gif</Link>
+    </Resource>
   </ItemGroup>
 
   <ItemGroup>
@@ -30,6 +33,7 @@
     <StartupObject>PrompterScroller.App.App</StartupObject>
     <ApplicationIcon>..\Assets\PrompterScroller.ico</ApplicationIcon>
     <UseWPF>true</UseWPF>
+    <UseWindowsForms>true</UseWindowsForms>
   </PropertyGroup>
 
 </Project>

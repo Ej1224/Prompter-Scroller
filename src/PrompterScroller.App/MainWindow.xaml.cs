@@ -4,23 +4,39 @@ using System.IO;
 using System.Net.Http;
 using System.Text.Json;
 using System.Windows;
+using System.Windows.Automation;
+using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using System.Windows.Input;
+using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using Microsoft.Win32;
 using PrompterScroller.Core;
-using Velopack;
-using Velopack.Exceptions;
-using Velopack.Sources;
+using Brushes = System.Windows.Media.Brushes;
+using Color = System.Windows.Media.Color;
+using DrawingColor = System.Drawing.Color;
+using FontFamily = System.Windows.Media.FontFamily;
+using MessageBox = System.Windows.MessageBox;
+using OpenFileDialog = Microsoft.Win32.OpenFileDialog;
+using KeyEventArgs = System.Windows.Input.KeyEventArgs;
+using WinForms = System.Windows.Forms;
 
 namespace PrompterScroller.App;
 
 public partial class MainWindow : Window
 {
-    private const string UpdateRepositoryUrl = "https://github.com/Ej1224/Prompter-Scroller";
     private const double SpeedWheelStep = 5;
+    private const double PresentationFontScale = 2.375;
+    private static readonly double[] PromptFontSizes = [8, 9, 10, 11, 12, 14, 16, 18, 20, 24, 28, 36, 48, 60, 72];
 
     private readonly ObservableCollection<PlaylistImage> _playlist = [];
+    private string _promptTextColorHex = "#000000";
+    private string _promptBackgroundColorHex = "#FFFFFF";
+    private double _promptFontSize = 60;
+    private bool _updatingFormattingControls;
+    private bool _promptBackgroundUsesGradient = true;
     private string? _imagePath;
+    private PresentationWindow? _activePresentation;
     private bool _speedInputIsValid = true;
 
     public MainWindow()
@@ -28,80 +44,58 @@ public partial class MainWindow : Window
         InitializeComponent();
         SpeedValueText.Text = $"{SpeedSlider.Value:0}";
         PlaylistListBox.ItemsSource = _playlist;
-        Loaded += MainWindow_Loaded;
+        PromptFontFamilyComboBox.ItemsSource = Fonts.SystemFontFamilies
+            .Select(fontFamily => fontFamily.Source)
+            .OrderBy(fontFamilyName => fontFamilyName, StringComparer.CurrentCultureIgnoreCase)
+            .ToList();
+        PromptFontSizeComboBox.ItemsSource = PromptFontSizes;
+        PromptFontFamilyComboBox.SelectedItem = "Georgia";
+        PromptFontSizeComboBox.SelectedItem = 60d;
+        BoldStyleButton.IsChecked = true;
+        PromptTextAlignmentComboBox.SelectedIndex = 1;
+        UpdateBackgroundOption();
+        UpdateColorSwatches();
+        InitializePromptEditorDefaults();
     }
 
-    private async void MainWindow_Loaded(object sender, RoutedEventArgs e)
+    private void InitializePromptEditorDefaults()
     {
-        await CheckForUpdatesAsync();
+        var document = PromptTextBox.Document;
+        document.FontFamily = new FontFamily("Georgia");
+        document.FontSize = _promptFontSize;
+        document.FontWeight = FontWeights.Bold;
+        document.FontStyle = FontStyles.Normal;
+        document.Foreground = new SolidColorBrush(ParseColor(_promptTextColorHex));
+        document.TextAlignment = TextAlignment.Center;
     }
 
-    private async Task CheckForUpdatesAsync()
+    private void SettingsMenuButton_Click(object sender, RoutedEventArgs e)
     {
-        try
-        {
-            var updateManager = new UpdateManager(
-                new GithubSource(UpdateRepositoryUrl, accessToken: null, prerelease: false));
-            if (!updateManager.IsInstalled)
-            {
-                return;
-            }
-
-            var update = await updateManager.CheckForUpdatesAsync();
-            if (update is null)
-            {
-                return;
-            }
-
-            var version = update.TargetFullRelease.Version;
-            var choice = MessageBox.Show(
-                this,
-                $"Prompter Scroller version {version} is available. Download and install it now?",
-                "Update available",
-                MessageBoxButton.YesNo,
-                MessageBoxImage.Information);
-            if (choice != MessageBoxResult.Yes)
-            {
-                return;
-            }
-
-            await updateManager.DownloadUpdatesAsync(update);
-            updateManager.ApplyUpdatesAndRestart(update.TargetFullRelease);
-        }
-        catch (HttpRequestException exception)
-        {
-            ShowUpdateError(exception);
-        }
-        catch (JsonException exception)
-        {
-            ShowUpdateError(exception);
-        }
-        catch (IOException exception)
-        {
-            ShowUpdateError(exception);
-        }
-        catch (AcquireLockFailedException exception)
-        {
-            ShowUpdateError(exception);
-        }
-        catch (ChecksumFailedException exception)
-        {
-            ShowUpdateError(exception);
-        }
-        catch (NotInstalledException exception)
-        {
-            ShowUpdateError(exception);
-        }
+        var isVisible = PresentationSettingsPanel.Visibility != Visibility.Visible;
+        PresentationSettingsPanel.Visibility = isVisible ? Visibility.Visible : Visibility.Collapsed;
+        SettingsMenuButton.ToolTip = isVisible
+            ? "Hide presentation settings"
+            : "Show presentation settings";
     }
 
-    private void ShowUpdateError(Exception exception)
+    private void ImagePromptToggleButton_Click(object sender, RoutedEventArgs e)
     {
-        MessageBox.Show(
-            this,
-            $"The update could not be completed.\n\n{exception.Message}",
-            "Update failed",
-            MessageBoxButton.OK,
-            MessageBoxImage.Warning);
+        var collapseImagePrompt = ImagePromptPanel.Visibility == Visibility.Visible;
+        ImagePromptPanel.Visibility = collapseImagePrompt ? Visibility.Collapsed : Visibility.Visible;
+        ImagePromptColumn.Width = collapseImagePrompt
+            ? new GridLength(0)
+            : new GridLength(0.95, GridUnitType.Star);
+        TeleprompterColumn.Width = collapseImagePrompt
+            ? new GridLength(1, GridUnitType.Star)
+            : new GridLength(1.05, GridUnitType.Star);
+        ImagePromptToggleLabel.Text = collapseImagePrompt ? "Show playlist" : "Hide playlist";
+        ImagePromptToggleArrow.Text = collapseImagePrompt ? "←" : "→";
+        ImagePromptToggleButton.ToolTip = collapseImagePrompt
+            ? "Show playlist"
+            : "Hide playlist";
+        AutomationProperties.SetName(
+            ImagePromptToggleButton,
+            collapseImagePrompt ? "Show playlist" : "Hide playlist");
     }
 
     private void BrowseButton_Click(object sender, RoutedEventArgs e)
@@ -226,27 +220,112 @@ public partial class MainWindow : Window
         }
     }
 
-    private void StartButton_Click(object sender, RoutedEventArgs e)
+    private void StartImageButton_Click(object sender, RoutedEventArgs e)
     {
-        if (!_speedInputIsValid)
+        if (!ValidateSpeedInput())
         {
-            MessageBox.Show(this, "Enter a whole number between 10 and 600 for the scroll speed.",
-                "Invalid scroll speed", MessageBoxButton.OK, MessageBoxImage.Warning);
-            SpeedValueText.Focus();
             return;
         }
 
-        if (_imagePath is null)
+        var imagePath = _imagePath;
+        if (imagePath is null)
         {
             MessageBox.Show(this, "Choose an image before starting the presentation.",
                 "No image selected", MessageBoxButton.OK, MessageBoxImage.Information);
             return;
         }
 
+        StartPresentation(() => PrompterSession.Create(imagePath, SpeedSlider.Value));
+    }
+
+    private void StartTextButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (!ValidateSpeedInput())
+        {
+            return;
+        }
+
+        var textContent = GetPromptText();
+        if (string.IsNullOrWhiteSpace(textContent))
+        {
+            MessageBox.Show(this, "Enter some text before starting the presentation.",
+                "No prompt text", MessageBoxButton.OK, MessageBoxImage.Information);
+            PromptTextBox.Focus();
+            return;
+        }
+
+        StartPresentation(() => CreateTextSession(textContent));
+    }
+
+    private void ExportTextButton_Click(object sender, RoutedEventArgs e)
+    {
+        var textContent = GetPromptText();
+        if (string.IsNullOrWhiteSpace(textContent))
+        {
+            MessageBox.Show(this, "Enter some text before exporting it to the playlist.",
+                "No prompt text", MessageBoxButton.OK, MessageBoxImage.Information);
+            PromptTextBox.Focus();
+            return;
+        }
+
         try
         {
-            var session = PrompterSession.Create(_imagePath, SpeedSlider.Value);
-            var presentation = new PresentationWindow(session) { Owner = this };
+            var imagePath = PresentationWindow.SaveTextAsImage(CreateTextSession(textContent), this);
+            if (imagePath is not null)
+            {
+                AddExportedImageToPlaylist(imagePath);
+            }
+        }
+        catch (Exception exception) when (
+            exception is IOException or UnauthorizedAccessException or InvalidOperationException or
+            ArgumentException or NotSupportedException or FileFormatException)
+        {
+            MessageBox.Show(this, exception.Message, "Unable to export prompt image",
+                MessageBoxButton.OK, MessageBoxImage.Error);
+        }
+    }
+
+    private PrompterSession CreateTextSession(string textContent)
+    {
+        var fontFamilyName = PromptFontFamilyComboBox.SelectedItem as string ?? "Georgia";
+        return PrompterSession.CreateText(
+            textContent,
+            SpeedSlider.Value,
+            fontFamilyName,
+            BoldStyleButton.IsChecked == true,
+            ItalicStyleButton.IsChecked == true,
+            UnderlineStyleButton.IsChecked == true,
+            _promptTextColorHex,
+            _promptBackgroundColorHex,
+            _promptBackgroundUsesGradient,
+            GetSelectedTextAlignment(),
+            GetSelectedFontSize(),
+            GetFormattedPromptParagraphs());
+    }
+
+    private bool ValidateSpeedInput()
+    {
+        if (_speedInputIsValid)
+        {
+            return true;
+        }
+
+        MessageBox.Show(this, "Enter a whole number between 10 and 600 for the scroll speed.",
+            "Invalid scroll speed", MessageBoxButton.OK, MessageBoxImage.Warning);
+        SpeedValueText.Focus();
+        return false;
+    }
+
+    private void StartPresentation(Func<PrompterSession> createSession)
+    {
+        try
+        {
+            var session = createSession();
+            var presentation = new PresentationWindow(session);
+            _activePresentation = presentation;
+            presentation.Closed += Presentation_Closed;
+            ReturnToPresentationButton.Visibility = Visibility.Visible;
+            presentation.ToggleFullscreen();
             presentation.Show();
         }
         catch (IOException exception)
@@ -271,6 +350,322 @@ public partial class MainWindow : Window
         }
     }
 
+    private void Presentation_Closed(object? sender, EventArgs e)
+    {
+        if (ReferenceEquals(sender, _activePresentation))
+        {
+            _activePresentation = null;
+            ReturnToPresentationButton.Visibility = Visibility.Collapsed;
+        }
+    }
+
+    private void ReturnToPresentationButton_Click(object sender, RoutedEventArgs e)
+    {
+        _activePresentation?.ReturnToPresentation();
+    }
+
+    private void PromptFontFamilyComboBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (!_updatingFormattingControls && PromptFontFamilyComboBox.SelectedItem is string fontFamilyName)
+        {
+            ApplySelectedTextProperty(
+                System.Windows.Documents.TextElement.FontFamilyProperty,
+                new FontFamily(fontFamilyName));
+        }
+    }
+
+    private void PromptFontSizeComboBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (!_updatingFormattingControls && PromptFontSizeComboBox.SelectedItem is double fontSize)
+        {
+            _promptFontSize = fontSize;
+            ApplySelectedTextProperty(System.Windows.Documents.TextElement.FontSizeProperty, fontSize);
+        }
+    }
+
+    private void PromptFontSizeComboBox_PreviewKeyDown(object sender, KeyEventArgs e)
+    {
+        if (e.Key == Key.Enter)
+        {
+            e.Handled = true;
+            CommitPromptFontSize();
+        }
+    }
+
+    private void PromptFontSizeComboBox_LostKeyboardFocus(object sender, KeyboardFocusChangedEventArgs e)
+    {
+        CommitPromptFontSize();
+    }
+
+    private void CommitPromptFontSize()
+    {
+        if (double.TryParse(
+                PromptFontSizeComboBox.Text,
+                NumberStyles.Float,
+                CultureInfo.CurrentCulture,
+                out var fontSize) &&
+            double.IsFinite(fontSize) &&
+            fontSize >= PrompterSession.MinimumFontSize &&
+            fontSize <= PrompterSession.MaximumFontSize)
+        {
+            _promptFontSize = fontSize;
+            PromptFontSizeComboBox.SelectedItem = PromptFontSizes.Contains(fontSize) ? fontSize : null;
+            PromptFontSizeComboBox.Text = fontSize.ToString("0.##", CultureInfo.CurrentCulture);
+            ApplySelectedTextProperty(System.Windows.Documents.TextElement.FontSizeProperty, fontSize);
+            return;
+        }
+
+        PromptFontSizeComboBox.SelectedItem = PromptFontSizes.Contains(_promptFontSize)
+            ? _promptFontSize
+            : null;
+        PromptFontSizeComboBox.Text = _promptFontSize.ToString("0.##", CultureInfo.CurrentCulture);
+    }
+
+    private void FontSizeAdjustButton_Click(object sender, RoutedEventArgs e)
+    {
+        var adjustment = ReferenceEquals(sender, IncreaseFontSizeButton) ? 1 : -1;
+        var currentFontSize = GetSelectedFontSize();
+        var targetIndex = adjustment > 0
+            ? Array.FindIndex(PromptFontSizes, fontSize => fontSize > currentFontSize)
+            : Array.FindLastIndex(PromptFontSizes, fontSize => fontSize < currentFontSize);
+        targetIndex = targetIndex < 0
+            ? adjustment > 0 ? PromptFontSizes.Length - 1 : 0
+            : targetIndex;
+        PromptFontSizeComboBox.SelectedItem = PromptFontSizes[targetIndex];
+    }
+
+    private void PromptTextColorPickerButton_Click(object sender, RoutedEventArgs e)
+    {
+        var color = ShowColorPicker(_promptTextColorHex);
+        if (color is null)
+        {
+            return;
+        }
+
+        _promptTextColorHex = color;
+        UpdateColorSwatches();
+        ApplySelectedTextProperty(
+            System.Windows.Documents.TextElement.ForegroundProperty,
+            new SolidColorBrush(ParseColor(_promptTextColorHex)));
+    }
+
+    private void PromptBackgroundColorPickerButton_Click(object sender, RoutedEventArgs e)
+    {
+        var color = ShowColorPicker(_promptBackgroundColorHex);
+        if (color is null)
+        {
+            return;
+        }
+
+        _promptBackgroundColorHex = color;
+        _promptBackgroundUsesGradient = false;
+        UpdateColorSwatches();
+        UpdateBackgroundOption();
+    }
+
+    private void UseGradientBackgroundButton_Click(object sender, RoutedEventArgs e)
+    {
+        _promptBackgroundUsesGradient = true;
+        UpdateColorSwatches();
+        UpdateBackgroundOption();
+    }
+
+    private void UpdateBackgroundOption()
+    {
+        if (PromptBackgroundColorPickerButton is null || TextEditorPreviewBorder is null)
+        {
+            return;
+        }
+
+        UseGradientBackgroundButton.Visibility = _promptBackgroundUsesGradient
+            ? Visibility.Collapsed
+            : Visibility.Visible;
+        TextEditorPreviewBorder.Background = _promptBackgroundUsesGradient
+            ? PresentationWindow.CreateDefaultBackgroundGradient()
+            : new SolidColorBrush(ParseColor(_promptBackgroundColorHex));
+    }
+
+    private void UpdateColorSwatches()
+    {
+        if (PromptTextColorSwatch is null || PromptBackgroundColorSwatch is null)
+        {
+            return;
+        }
+
+        PromptTextColorSwatch.Background = new SolidColorBrush(ParseColor(_promptTextColorHex));
+        PromptBackgroundColorSwatch.Background = _promptBackgroundUsesGradient
+            ? PresentationWindow.CreateDefaultBackgroundGradient()
+            : new SolidColorBrush(ParseColor(_promptBackgroundColorHex));
+    }
+
+    private static string? ShowColorPicker(string currentColorHex)
+    {
+        using var dialog = new WinForms.ColorDialog
+        {
+            Color = DrawingColor.FromArgb(
+                ParseColorChannel(currentColorHex, 1),
+                ParseColorChannel(currentColorHex, 3),
+                ParseColorChannel(currentColorHex, 5)),
+            FullOpen = true
+        };
+
+        if (dialog.ShowDialog() != WinForms.DialogResult.OK)
+        {
+            return null;
+        }
+
+        return $"#{dialog.Color.R:X2}{dialog.Color.G:X2}{dialog.Color.B:X2}";
+    }
+
+    private static Color ParseColor(string colorHex)
+    {
+        return Color.FromRgb(
+            ParseColorChannel(colorHex, 1),
+            ParseColorChannel(colorHex, 3),
+            ParseColorChannel(colorHex, 5));
+    }
+
+    private static byte ParseColorChannel(string colorHex, int startIndex)
+    {
+        return byte.Parse(
+            colorHex.AsSpan(startIndex, 2),
+            NumberStyles.HexNumber,
+            CultureInfo.InvariantCulture);
+    }
+
+    private void PromptTextStyle_Toggled(object sender, RoutedEventArgs e)
+    {
+        if (_updatingFormattingControls || PromptTextBox.Selection.IsEmpty)
+        {
+            return;
+        }
+
+        if (ReferenceEquals(sender, BoldStyleButton))
+        {
+            ApplySelectedTextProperty(
+                System.Windows.Documents.TextElement.FontWeightProperty,
+                BoldStyleButton.IsChecked == true ? FontWeights.Bold : FontWeights.Normal);
+        }
+        else if (ReferenceEquals(sender, ItalicStyleButton))
+        {
+            ApplySelectedTextProperty(
+                System.Windows.Documents.TextElement.FontStyleProperty,
+                ItalicStyleButton.IsChecked == true ? FontStyles.Italic : FontStyles.Normal);
+        }
+        else if (ReferenceEquals(sender, UnderlineStyleButton))
+        {
+            ApplySelectedTextProperty(
+                System.Windows.Documents.Inline.TextDecorationsProperty,
+                UnderlineStyleButton.IsChecked == true
+                    ? TextDecorations.Underline
+                    : new TextDecorationCollection());
+        }
+    }
+
+    private void ApplySelectedTextProperty(DependencyProperty property, object value)
+    {
+        if (!_updatingFormattingControls && !PromptTextBox.Selection.IsEmpty)
+        {
+            PromptTextBox.Selection.ApplyPropertyValue(property, value);
+        }
+    }
+
+    private void PromptTextBox_SelectionChanged(object sender, RoutedEventArgs e)
+    {
+        var selection = PromptTextBox.Selection;
+        if (selection.IsEmpty)
+        {
+            return;
+        }
+
+        _updatingFormattingControls = true;
+        try
+        {
+            var fontFamily = selection.GetPropertyValue(System.Windows.Documents.TextElement.FontFamilyProperty);
+            if (fontFamily is FontFamily selectedFontFamily)
+            {
+                PromptFontFamilyComboBox.SelectedItem = selectedFontFamily.Source;
+            }
+
+            var fontSize = selection.GetPropertyValue(System.Windows.Documents.TextElement.FontSizeProperty);
+            if (fontSize is double selectedFontSize)
+            {
+                _promptFontSize = selectedFontSize;
+                PromptFontSizeComboBox.SelectedItem = PromptFontSizes.Contains(selectedFontSize)
+                    ? selectedFontSize
+                    : null;
+                PromptFontSizeComboBox.Text = selectedFontSize.ToString("0.##", CultureInfo.CurrentCulture);
+            }
+
+            SetToggleFromSelection(
+                BoldStyleButton,
+                selection.GetPropertyValue(System.Windows.Documents.TextElement.FontWeightProperty),
+                FontWeights.Bold);
+            SetToggleFromSelection(
+                ItalicStyleButton,
+                selection.GetPropertyValue(System.Windows.Documents.TextElement.FontStyleProperty),
+                FontStyles.Italic);
+
+            var decorations = selection.GetPropertyValue(System.Windows.Documents.Inline.TextDecorationsProperty);
+            UnderlineStyleButton.IsChecked = decorations == DependencyProperty.UnsetValue
+                ? null
+                : decorations is TextDecorationCollection textDecorations && textDecorations.Count > 0;
+
+            var foreground = selection.GetPropertyValue(System.Windows.Documents.TextElement.ForegroundProperty);
+            if (foreground is SolidColorBrush textBrush)
+            {
+                _promptTextColorHex = $"#{textBrush.Color.R:X2}{textBrush.Color.G:X2}{textBrush.Color.B:X2}";
+                UpdateColorSwatches();
+            }
+
+            var alignment = selection.GetPropertyValue(System.Windows.Documents.Paragraph.TextAlignmentProperty);
+            if (alignment is TextAlignment selectedAlignment)
+            {
+                PromptTextAlignmentComboBox.SelectedItem = selectedAlignment switch
+                {
+                    TextAlignment.Left => PromptTextAlignmentComboBox.Items[0],
+                    TextAlignment.Right => PromptTextAlignmentComboBox.Items[2],
+                    _ => PromptTextAlignmentComboBox.Items[1]
+                };
+            }
+        }
+        finally
+        {
+            _updatingFormattingControls = false;
+        }
+    }
+
+    private static void SetToggleFromSelection(ToggleButton button, object value, object activeValue)
+    {
+        button.IsChecked = value == DependencyProperty.UnsetValue ? null : Equals(value, activeValue);
+    }
+
+    private void PromptTextAlignmentComboBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (_updatingFormattingControls)
+        {
+            return;
+        }
+
+        var alignment = GetSelectedTextAlignment() switch
+        {
+            PromptTextAlignment.Left => TextAlignment.Left,
+            PromptTextAlignment.Right => TextAlignment.Right,
+            _ => TextAlignment.Center
+        };
+        ApplySelectedTextProperty(System.Windows.Documents.Paragraph.TextAlignmentProperty, alignment);
+    }
+
+    private PromptTextAlignment GetSelectedTextAlignment()
+    {
+        return ((PromptTextAlignmentComboBox.SelectedItem as ComboBoxItem)?.Tag as string) switch
+        {
+            "Left" => PromptTextAlignment.Left,
+            "Right" => PromptTextAlignment.Right,
+            _ => PromptTextAlignment.Center
+        };
+    }
+
     private void SpeedSlider_ValueChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
     {
         if (SpeedValueText is null || SpeedSlider is null || SpeedValidationText is null)
@@ -284,6 +679,100 @@ public partial class MainWindow : Window
             _speedInputIsValid = true;
             SpeedValidationText.Text = string.Empty;
         }
+    }
+
+    private void PromptTextBox_TextChanged(object sender, System.Windows.Controls.TextChangedEventArgs e)
+    {
+        var text = GetPromptText();
+        if (PromptTextCountText is not null)
+        {
+            PromptTextCountText.Text = $"{text.Length:N0} characters";
+        }
+
+        _activePresentation?.UpdateTextPrompt(text, GetFormattedPromptParagraphs());
+    }
+
+    private string GetPromptText()
+    {
+        var textRange = new System.Windows.Documents.TextRange(
+            PromptTextBox.Document.ContentStart,
+            PromptTextBox.Document.ContentEnd);
+        return textRange.Text.TrimEnd('\r', '\n');
+    }
+
+    private IReadOnlyList<PromptTextParagraph> GetFormattedPromptParagraphs()
+    {
+        var paragraphs = new List<PromptTextParagraph>();
+        foreach (var block in PromptTextBox.Document.Blocks)
+        {
+            if (block is not System.Windows.Documents.Paragraph paragraph)
+            {
+                continue;
+            }
+
+            var alignment = paragraph.TextAlignment switch
+            {
+                TextAlignment.Left => PromptTextAlignment.Left,
+                TextAlignment.Right => PromptTextAlignment.Right,
+                _ => PromptTextAlignment.Center
+            };
+            var runs = new List<PromptTextRun>();
+            AppendFormattedRuns(paragraph.Inlines, runs);
+
+            paragraphs.Add(new PromptTextParagraph(alignment, runs));
+        }
+
+        return paragraphs;
+    }
+
+    private static void AppendFormattedRuns(
+        System.Windows.Documents.InlineCollection inlines,
+        ICollection<PromptTextRun> runs)
+    {
+        foreach (var inline in inlines)
+        {
+            switch (inline)
+            {
+                case System.Windows.Documents.Run run:
+                    if (run.Text.Length > 0)
+                    {
+                        runs.Add(CreateFormattedRun(run.Text, run));
+                    }
+                    break;
+                case System.Windows.Documents.LineBreak lineBreak:
+                    runs.Add(CreateFormattedRun("", lineBreak, isLineBreak: true));
+                    break;
+                case System.Windows.Documents.Span span:
+                    AppendFormattedRuns(span.Inlines, runs);
+                    break;
+            }
+        }
+    }
+
+    private static PromptTextRun CreateFormattedRun(
+        string text,
+        System.Windows.Documents.Inline inline,
+        bool isLineBreak = false)
+    {
+        var foreground = inline.Foreground as SolidColorBrush;
+        var foregroundHex = foreground is null
+            ? "#000000"
+            : $"#{foreground.Color.R:X2}{foreground.Color.G:X2}{foreground.Color.B:X2}";
+
+        return new PromptTextRun(
+            text,
+            inline.FontFamily.Source,
+            inline.FontSize,
+            inline.FontWeight == FontWeights.Bold,
+            inline.FontStyle == FontStyles.Italic,
+            inline.TextDecorations?.Count > 0,
+            foregroundHex,
+            isLineBreak);
+    }
+
+    private double GetSelectedFontSize()
+    {
+        return _promptFontSize;
     }
 
     private void SpeedValueText_TextChanged(object sender, System.Windows.Controls.TextChangedEventArgs e)
@@ -331,6 +820,28 @@ public partial class MainWindow : Window
     private void UpdatePlaylistCount()
     {
         PlaylistCountText.Text = $"{_playlist.Count} {(_playlist.Count == 1 ? "image" : "images")}";
+    }
+
+    private void AddExportedImageToPlaylist(string imagePath)
+    {
+        var decoder = BitmapDecoder.Create(
+            new Uri(imagePath),
+            BitmapCreateOptions.PreservePixelFormat,
+            BitmapCacheOption.OnLoad);
+        if (decoder.Frames.Count == 0)
+        {
+            throw new FileFormatException("The exported prompt image contains no frames.");
+        }
+
+        var frame = decoder.Frames[0];
+        var image = new PlaylistImage(
+            imagePath,
+            Path.GetFileName(imagePath),
+            frame.PixelWidth,
+            frame.PixelHeight);
+        _playlist.Add(image);
+        UpdatePlaylistCount();
+        PlaylistListBox.SelectedItem = image;
     }
 
     private void SetImage(PlaylistImage image)
