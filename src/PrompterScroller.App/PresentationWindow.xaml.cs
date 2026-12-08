@@ -21,6 +21,7 @@ public partial class PresentationWindow : Window
 
     private readonly DispatcherTimer _scrollTimer;
     private readonly PrompterSession? _textSession;
+    private readonly SpeedWindow _speedWindow;
     private double _speedPixelsPerSecond;
     private int _scrollDirection = 1;
     private WindowState _previousWindowState;
@@ -32,6 +33,7 @@ public partial class PresentationWindow : Window
         InitializeComponent();
         _speedPixelsPerSecond = session.SpeedPixelsPerSecond;
         _textSession = session.ImagePath is null ? session : null;
+        _speedWindow = new SpeedWindow();
 
         if (session.ImagePath is { } imagePath)
         {
@@ -96,6 +98,7 @@ public partial class PresentationWindow : Window
     private void PresentationWindow_Loaded(object sender, RoutedEventArgs e)
     {
         UpdateImageWidth();
+        _speedWindow.Owner = this;
     }
 
     private void PresentationWindow_Closed(object? sender, EventArgs e)
@@ -404,10 +407,17 @@ public partial class PresentationWindow : Window
 
     private void AdjustSpeed(double adjustment)
     {
-        _speedPixelsPerSecond = Math.Clamp(
+        var updatedSpeed = Math.Clamp(
             _speedPixelsPerSecond + adjustment,
             PrompterSession.MinimumSpeed,
             PrompterSession.MaximumSpeed);
+        if (updatedSpeed == _speedPixelsPerSecond)
+        {
+            return;
+        }
+
+        _speedPixelsPerSecond = updatedSpeed;
+        _speedWindow.ShowSpeed(_speedPixelsPerSecond);
     }
 
     private void PromptScrollViewer_SizeChanged(object sender, SizeChangedEventArgs e)
