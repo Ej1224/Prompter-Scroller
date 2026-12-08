@@ -26,7 +26,7 @@ git tag v1.0.0
 git push origin v1.0.0
 ```
 
-The workflow publishes a Velopack installer to GitHub Releases. Users should install the generated `Ej1224.PrompterScroller-win-Setup.exe`; installed copies check for stable releases at startup and ask before downloading and installing an update. Debug runs and copies launched directly from the build folder skip update checks. GitHub Releases must remain publicly accessible for the built-in updater to work without embedding a private access token. The free build is unsigned, so Windows may show a SmartScreen warning during installation.
+The workflow publishes a Velopack installer to GitHub Releases. Users should install the generated `PrompterScroller-win-Setup.exe`; installed copies check for stable releases at startup and ask before downloading and installing an update. Debug runs and copies launched directly from the build folder skip update checks. GitHub Releases must remain publicly accessible for the built-in updater to work without embedding a private access token. The free build is unsigned, so Windows may show a SmartScreen warning during installation.
 
 Keyboard shortcuts (also listed on the main setup screen):
 
