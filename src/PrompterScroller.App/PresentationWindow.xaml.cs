@@ -20,6 +20,7 @@ public partial class PresentationWindow : Window
     private const double TextFontScale = 2.375;
 
     private readonly DispatcherTimer _scrollTimer;
+    private readonly PrompterSession? _textSession;
     private double _speedPixelsPerSecond;
     private int _scrollDirection = 1;
     private WindowState _previousWindowState;
@@ -30,6 +31,7 @@ public partial class PresentationWindow : Window
     {
         InitializeComponent();
         _speedPixelsPerSecond = session.SpeedPixelsPerSecond;
+        _textSession = session.ImagePath is null ? session : null;
 
         if (session.ImagePath is { } imagePath)
         {
@@ -99,6 +101,38 @@ public partial class PresentationWindow : Window
     private void PresentationWindow_Closed(object? sender, EventArgs e)
     {
         _scrollTimer.Stop();
+    }
+
+    public void UpdateTextPrompt(string text, IReadOnlyList<PromptTextParagraph> paragraphs)
+    {
+        if (_textSession is null)
+        {
+            return;
+        }
+
+        var scrollOffset = PromptScrollViewer.VerticalOffset;
+        PromptText.Text = text;
+        if (paragraphs.Count > 0)
+        {
+            PromptText.Visibility = Visibility.Collapsed;
+            RenderFormattedParagraphs(paragraphs, _textSession);
+        }
+        else
+        {
+            PromptTextContentPanel.Children.Clear();
+            PromptTextContentPanel.Visibility = Visibility.Collapsed;
+            PromptText.Visibility = Visibility.Visible;
+        }
+
+        PromptScrollViewer.UpdateLayout();
+        var maxOffset = Math.Max(0, PromptScrollViewer.ExtentHeight - PromptScrollViewer.ViewportHeight);
+        PromptScrollViewer.ScrollToVerticalOffset(Math.Clamp(scrollOffset, 0, maxOffset));
+    }
+
+    public void ReturnToPresentation()
+    {
+        Show();
+        Activate();
     }
 
     private void PresentationWindow_StateChanged(object? sender, EventArgs e)

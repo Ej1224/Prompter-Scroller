@@ -36,6 +36,7 @@ public partial class MainWindow : Window
     private bool _updatingFormattingControls;
     private bool _promptBackgroundUsesGradient = true;
     private string? _imagePath;
+    private PresentationWindow? _activePresentation;
     private bool _speedInputIsValid = true;
 
     public MainWindow()
@@ -320,7 +321,10 @@ public partial class MainWindow : Window
         try
         {
             var session = createSession();
-            var presentation = new PresentationWindow(session) { Owner = this };
+            var presentation = new PresentationWindow(session);
+            _activePresentation = presentation;
+            presentation.Closed += Presentation_Closed;
+            ReturnToPresentationButton.Visibility = Visibility.Visible;
             presentation.ToggleFullscreen();
             presentation.Show();
         }
@@ -344,6 +348,20 @@ public partial class MainWindow : Window
             MessageBox.Show(this, exception.Message, "Invalid presentation settings",
                 MessageBoxButton.OK, MessageBoxImage.Warning);
         }
+    }
+
+    private void Presentation_Closed(object? sender, EventArgs e)
+    {
+        if (ReferenceEquals(sender, _activePresentation))
+        {
+            _activePresentation = null;
+            ReturnToPresentationButton.Visibility = Visibility.Collapsed;
+        }
+    }
+
+    private void ReturnToPresentationButton_Click(object sender, RoutedEventArgs e)
+    {
+        _activePresentation?.ReturnToPresentation();
     }
 
     private void PromptFontFamilyComboBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
@@ -665,10 +683,13 @@ public partial class MainWindow : Window
 
     private void PromptTextBox_TextChanged(object sender, System.Windows.Controls.TextChangedEventArgs e)
     {
+        var text = GetPromptText();
         if (PromptTextCountText is not null)
         {
-            PromptTextCountText.Text = $"{GetPromptText().Length:N0} characters";
+            PromptTextCountText.Text = $"{text.Length:N0} characters";
         }
+
+        _activePresentation?.UpdateTextPrompt(text, GetFormattedPromptParagraphs());
     }
 
     private string GetPromptText()

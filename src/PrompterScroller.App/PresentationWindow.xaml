@@ -9,7 +9,8 @@
         MinHeight="400"
         Background="#090D16"
         FontFamily="Segoe UI"
-        WindowStartupLocation="CenterOwner"
+        ShowInTaskbar="True"
+        WindowStartupLocation="CenterScreen"
         KeyDown="Window_KeyDown">
     <Grid>
         <Border x:Name="PresentationBackgroundColor" Background="#FFFFFF"

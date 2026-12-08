@@ -74,6 +74,16 @@
       <StackPanel HorizontalAlignment="Right"
                   VerticalAlignment="Center"
                   Orientation="Horizontal">
+        <Button x:Name="ReturnToPresentationButton"
+                Margin="0,0,10,0"
+                Padding="14,8"
+                Background="#3569F6"
+                BorderThickness="0"
+                Click="ReturnToPresentationButton_Click"
+                Content="Return to presentation"
+                Cursor="Hand"
+                Foreground="White"
+                Visibility="Collapsed" />
         <Border VerticalAlignment="Center"
                 Background="#E8F7F1"
                 CornerRadius="12"
@@ -174,11 +184,11 @@
                        Foreground="{StaticResource Muted}"
                        Text="PRESENTATION SHORTCUTS" />
             <TextBlock Margin="0,6,0,12"
-                       FontSize="12"
-                       Foreground="{StaticResource Muted}"
-                       LineHeight="18"
-                       Text="Move the presentation window to another display before starting if needed."
-                       TextWrapping="Wrap" />
+                         FontSize="12"
+                         Foreground="{StaticResource Muted}"
+                         LineHeight="18"
+                         Text="Move the presentation window to another display before starting if needed. Press Alt+Tab to switch between the presentation and this editor."
+                         TextWrapping="Wrap" />
             <Grid>
               <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="64" />
