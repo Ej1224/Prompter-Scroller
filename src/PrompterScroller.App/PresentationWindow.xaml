@@ -11,7 +11,7 @@
         FontFamily="Segoe UI"
         ShowInTaskbar="True"
         WindowStartupLocation="CenterScreen"
-        KeyDown="Window_KeyDown">
+        PreviewKeyDown="Window_KeyDown">
     <Grid>
         <Border x:Name="PresentationBackgroundColor" Background="#FFFFFF"
                 Visibility="Collapsed" />
