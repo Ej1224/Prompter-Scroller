@@ -1,3 +1,4 @@
+using System.IO;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Documents;
@@ -119,59 +120,174 @@ public partial class PresentationWindow : Window
         PromptTextContentPanel.Children.Clear();
         for (var paragraphIndex = 0; paragraphIndex < paragraphs.Count; paragraphIndex++)
         {
-            var paragraph = paragraphs[paragraphIndex];
-            var textBlock = new TextBlock
-            {
-                FontFamily = new FontFamily(session.FontFamilyName),
-                FontSize = session.FontSize * TextFontScale,
-                FontWeight = session.IsBold ? FontWeights.Bold : FontWeights.Normal,
-                FontStyle = session.IsItalic ? FontStyles.Italic : FontStyles.Normal,
-                Foreground = new BrushConverter().ConvertFromString(session.TextColorHex) as Brush
-                            ?? Brushes.Black,
-                TextWrapping = TextWrapping.Wrap,
-                TextAlignment = paragraph.Alignment switch
-                {
-                    PromptTextAlignment.Left => System.Windows.TextAlignment.Left,
-                    PromptTextAlignment.Right => System.Windows.TextAlignment.Right,
-                    _ => System.Windows.TextAlignment.Center
-                },
-                Width = Math.Max(0, PromptScrollViewer.ViewportWidth - 96),
-                Margin = new Thickness(48, paragraphIndex == 0 ? 42 : 0, 48,
-                    paragraphIndex == paragraphs.Count - 1 ? 42 : 24)
-            };
-
-            foreach (var run in paragraph.Runs)
-            {
-                if (run.IsLineBreak)
-                {
-                    textBlock.Inlines.Add(new LineBreak());
-                    continue;
-                }
-
-                var runForeground = new BrushConverter().ConvertFromString(run.ForegroundHex) as Brush
-                                    ?? Brushes.Black;
-                textBlock.Inlines.Add(new Run(run.Text)
-                {
-                    FontFamily = new FontFamily(run.FontFamilyName),
-                    FontSize = run.FontSize * TextFontScale,
-                    FontWeight = run.IsBold ? FontWeights.Bold : FontWeights.Normal,
-                    FontStyle = run.IsItalic ? FontStyles.Italic : FontStyles.Normal,
-                    TextDecorations = run.IsUnderline
-                        ? TextDecorations.Underline
-                        : new TextDecorationCollection(),
-                    Foreground = runForeground
-                });
-            }
-
-            if (paragraph.Runs.Count == 0)
-            {
-                textBlock.Inlines.Add(new Run(" "));
-            }
-
-            PromptTextContentPanel.Children.Add(textBlock);
+            PromptTextContentPanel.Children.Add(CreateFormattedParagraphBlock(
+                paragraphs[paragraphIndex],
+                session,
+                PromptScrollViewer.ViewportWidth,
+                paragraphIndex,
+                paragraphs.Count));
         }
 
         PromptTextContentPanel.Visibility = Visibility.Visible;
+    }
+
+    internal static BitmapSource RenderTextAsImage(PrompterSession session, Window owner)
+    {
+        var screen = System.Windows.Forms.Screen.FromHandle(
+            new System.Windows.Interop.WindowInteropHelper(owner).Handle);
+        var dpiScale = VisualTreeHelper.GetDpi(owner).DpiScaleX;
+        var imageWidth = screen.WorkingArea.Width / dpiScale;
+        var paragraphs = session.FormattedParagraphs;
+        if (paragraphs is null || paragraphs.Count == 0)
+        {
+            paragraphs =
+            [
+                new PromptTextParagraph(
+                    session.TextAlignment,
+                    [new PromptTextRun(
+                        session.TextContent ?? string.Empty,
+                        session.FontFamilyName,
+                        session.FontSize,
+                        session.IsBold,
+                        session.IsItalic,
+                        session.IsUnderline,
+                        session.TextColorHex)])
+            ];
+        }
+
+        var content = new StackPanel { Width = imageWidth };
+        for (var paragraphIndex = 0; paragraphIndex < paragraphs.Count; paragraphIndex++)
+        {
+            content.Children.Add(CreateFormattedParagraphBlock(
+                paragraphs[paragraphIndex],
+                session,
+                imageWidth,
+                paragraphIndex,
+                paragraphs.Count));
+        }
+
+        var background = session.UseDefaultBackgroundGradient
+            ? CreateDefaultBackgroundGradient()
+            : new BrushConverter().ConvertFromString(session.TextBackgroundColorHex) as Brush
+              ?? Brushes.White;
+        var imageRoot = new Border
+        {
+            Width = imageWidth,
+            Background = background,
+            Child = content
+        };
+        imageRoot.Measure(new System.Windows.Size(imageWidth, double.PositiveInfinity));
+        var imageHeight = Math.Ceiling(imageRoot.DesiredSize.Height);
+        if (!double.IsFinite(imageHeight) || imageHeight <= 0 || imageHeight > int.MaxValue)
+        {
+            throw new InvalidOperationException("The text is too large to export as a single image.");
+        }
+
+        imageRoot.Arrange(new Rect(0, 0, imageWidth, imageHeight));
+        imageRoot.UpdateLayout();
+
+        var bitmap = new RenderTargetBitmap(
+            (int)Math.Ceiling(imageWidth * dpiScale),
+            (int)Math.Ceiling(imageHeight * dpiScale),
+            96 * dpiScale,
+            96 * dpiScale,
+            PixelFormats.Pbgra32);
+        bitmap.Render(imageRoot);
+        bitmap.Freeze();
+        return bitmap;
+    }
+
+    internal static string? SaveTextAsImage(PrompterSession session, Window owner)
+    {
+        var image = RenderTextAsImage(session, owner);
+        var dialog = new Microsoft.Win32.SaveFileDialog
+        {
+            Title = "Save teleprompter text as an image",
+            Filter = "PNG image (*.png)|*.png",
+            DefaultExt = ".png",
+            AddExtension = true,
+            FileName = "Teleprompter.png",
+            OverwritePrompt = true,
+            CheckPathExists = true
+        };
+
+        if (dialog.ShowDialog(owner) != true)
+        {
+            return null;
+        }
+
+        var imagePath = dialog.FileName;
+        if (!string.Equals(Path.GetExtension(imagePath), ".png", StringComparison.OrdinalIgnoreCase))
+        {
+            imagePath = Path.ChangeExtension(imagePath, ".png");
+        }
+
+        var encoder = new PngBitmapEncoder();
+        encoder.Frames.Add(BitmapFrame.Create(image));
+        using (var output = File.Create(imagePath))
+        {
+            encoder.Save(output);
+        }
+
+        return imagePath;
+    }
+
+    private static TextBlock CreateFormattedParagraphBlock(
+        PromptTextParagraph paragraph,
+        PrompterSession session,
+        double containerWidth,
+        int paragraphIndex,
+        int paragraphCount)
+    {
+        var textBlock = new TextBlock
+        {
+            FontFamily = new FontFamily(session.FontFamilyName),
+            FontSize = session.FontSize * TextFontScale,
+            FontWeight = session.IsBold ? FontWeights.Bold : FontWeights.Normal,
+            FontStyle = session.IsItalic ? FontStyles.Italic : FontStyles.Normal,
+            Foreground = new BrushConverter().ConvertFromString(session.TextColorHex) as Brush
+                        ?? Brushes.Black,
+            TextWrapping = TextWrapping.Wrap,
+            TextAlignment = paragraph.Alignment switch
+            {
+                PromptTextAlignment.Left => System.Windows.TextAlignment.Left,
+                PromptTextAlignment.Right => System.Windows.TextAlignment.Right,
+                _ => System.Windows.TextAlignment.Center
+            },
+            Width = Math.Max(0, containerWidth - 96),
+            Margin = new Thickness(48, paragraphIndex == 0 ? 42 : 0, 48,
+                paragraphIndex == paragraphCount - 1 ? 42 : 24)
+        };
+
+        foreach (var run in paragraph.Runs)
+        {
+            if (run.IsLineBreak)
+            {
+                textBlock.Inlines.Add(new LineBreak());
+                continue;
+            }
+
+            var runForeground = new BrushConverter().ConvertFromString(run.ForegroundHex) as Brush
+                                ?? Brushes.Black;
+            textBlock.Inlines.Add(new Run(run.Text)
+            {
+                FontFamily = new FontFamily(run.FontFamilyName),
+                FontSize = run.FontSize * TextFontScale,
+                FontWeight = run.IsBold ? FontWeights.Bold : FontWeights.Normal,
+                FontStyle = run.IsItalic ? FontStyles.Italic : FontStyles.Normal,
+                TextDecorations = run.IsUnderline
+                    ? TextDecorations.Underline
+                    : new TextDecorationCollection(),
+                Foreground = runForeground
+            });
+        }
+
+        if (paragraph.Runs.Count == 0)
+        {
+            textBlock.Inlines.Add(new Run(" "));
+        }
+
+        return textBlock;
     }
 
     internal static Brush CreateDefaultBackgroundGradient()

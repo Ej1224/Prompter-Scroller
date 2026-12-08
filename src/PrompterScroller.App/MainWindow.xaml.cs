@@ -253,8 +253,41 @@ public partial class MainWindow : Window
             return;
         }
 
-        var fontFamilyName = PromptFontFamilyComboBox.SelectedItem as string ?? "Segoe UI";
-        StartPresentation(() => PrompterSession.CreateText(
+        StartPresentation(() => CreateTextSession(textContent));
+    }
+
+    private void ExportTextButton_Click(object sender, RoutedEventArgs e)
+    {
+        var textContent = GetPromptText();
+        if (string.IsNullOrWhiteSpace(textContent))
+        {
+            MessageBox.Show(this, "Enter some text before exporting it to the playlist.",
+                "No prompt text", MessageBoxButton.OK, MessageBoxImage.Information);
+            PromptTextBox.Focus();
+            return;
+        }
+
+        try
+        {
+            var imagePath = PresentationWindow.SaveTextAsImage(CreateTextSession(textContent), this);
+            if (imagePath is not null)
+            {
+                AddExportedImageToPlaylist(imagePath);
+            }
+        }
+        catch (Exception exception) when (
+            exception is IOException or UnauthorizedAccessException or InvalidOperationException or
+            ArgumentException or NotSupportedException or FileFormatException)
+        {
+            MessageBox.Show(this, exception.Message, "Unable to export prompt image",
+                MessageBoxButton.OK, MessageBoxImage.Error);
+        }
+    }
+
+    private PrompterSession CreateTextSession(string textContent)
+    {
+        var fontFamilyName = PromptFontFamilyComboBox.SelectedItem as string ?? "Georgia";
+        return PrompterSession.CreateText(
             textContent,
             SpeedSlider.Value,
             fontFamilyName,
@@ -266,7 +299,7 @@ public partial class MainWindow : Window
             _promptBackgroundUsesGradient,
             GetSelectedTextAlignment(),
             GetSelectedFontSize(),
-            GetFormattedPromptParagraphs()));
+            GetFormattedPromptParagraphs());
     }
 
     private bool ValidateSpeedInput()
@@ -766,6 +799,28 @@ public partial class MainWindow : Window
     private void UpdatePlaylistCount()
     {
         PlaylistCountText.Text = $"{_playlist.Count} {(_playlist.Count == 1 ? "image" : "images")}";
+    }
+
+    private void AddExportedImageToPlaylist(string imagePath)
+    {
+        var decoder = BitmapDecoder.Create(
+            new Uri(imagePath),
+            BitmapCreateOptions.PreservePixelFormat,
+            BitmapCacheOption.OnLoad);
+        if (decoder.Frames.Count == 0)
+        {
+            throw new FileFormatException("The exported prompt image contains no frames.");
+        }
+
+        var frame = decoder.Frames[0];
+        var image = new PlaylistImage(
+            imagePath,
+            Path.GetFileName(imagePath),
+            frame.PixelWidth,
+            frame.PixelHeight);
+        _playlist.Add(image);
+        UpdatePlaylistCount();
+        PlaylistListBox.SelectedItem = image;
     }
 
     private void SetImage(PlaylistImage image)
