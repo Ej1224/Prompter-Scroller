@@ -1,6 +1,6 @@
 # Prompter Scroller
 
-Prompter Scroller is a Windows desktop app for presenting tall prompt images. Choose an image, set the scroll speed, and open it in a separate presentation window that can be moved to another display.
+Prompter Scroller is a Windows desktop app for presenting tall prompt images and formatted teleprompter text. Choose an image, set the scroll speed, and open it in a separate presentation window that can be moved to another display. Save text prompts as `.prompter` files and reopen them later to continue editing.
 
 ## Requirements
 

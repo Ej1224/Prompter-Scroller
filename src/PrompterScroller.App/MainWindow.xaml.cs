@@ -18,6 +18,7 @@ using DrawingColor = System.Drawing.Color;
 using FontFamily = System.Windows.Media.FontFamily;
 using MessageBox = System.Windows.MessageBox;
 using OpenFileDialog = Microsoft.Win32.OpenFileDialog;
+using SaveFileDialog = Microsoft.Win32.SaveFileDialog;
 using KeyEventArgs = System.Windows.Input.KeyEventArgs;
 using WinForms = System.Windows.Forms;
 
@@ -27,6 +28,8 @@ public partial class MainWindow : Window
 {
     private const double SpeedWheelStep = 5;
     private const double PresentationFontScale = 2.375;
+    private const string PromptFileFilter = "Prompter files|*.prompter";
+    private static readonly JsonSerializerOptions PromptJsonOptions = new() { WriteIndented = true };
     private static readonly double[] PromptFontSizes = [8, 9, 10, 11, 12, 14, 16, 18, 20, 24, 28, 36, 48, 60, 72];
 
     private readonly ObservableCollection<PlaylistImage> _playlist = [];
@@ -362,6 +365,231 @@ public partial class MainWindow : Window
     private void ReturnToPresentationButton_Click(object sender, RoutedEventArgs e)
     {
         _activePresentation?.ReturnToPresentation();
+    }
+
+    private void SavePromptButton_Click(object sender, RoutedEventArgs e)
+    {
+        var textContent = GetPromptText();
+        if (string.IsNullOrWhiteSpace(textContent))
+        {
+            MessageBox.Show(this, "Enter some text before saving the teleprompter prompt.",
+                "No prompt text", MessageBoxButton.OK, MessageBoxImage.Information);
+            PromptTextBox.Focus();
+            return;
+        }
+
+        var dialog = new SaveFileDialog
+        {
+            Title = "Save teleprompter prompt",
+            Filter = PromptFileFilter,
+            DefaultExt = ".prompter",
+            AddExtension = true,
+            FileName = "Prompt"
+        };
+        if (dialog.ShowDialog(this) != true)
+        {
+            return;
+        }
+
+        try
+        {
+            var session = CreateTextSession(textContent);
+            File.WriteAllText(dialog.FileName, JsonSerializer.Serialize(session, PromptJsonOptions));
+        }
+        catch (Exception exception) when (
+            exception is IOException or UnauthorizedAccessException or ArgumentException or
+            NotSupportedException or JsonException)
+        {
+            MessageBox.Show(this, exception.Message, "Unable to save teleprompter prompt",
+                MessageBoxButton.OK, MessageBoxImage.Error);
+        }
+    }
+
+    private void OpenPromptButton_Click(object sender, RoutedEventArgs e)
+    {
+        var dialog = new OpenFileDialog
+        {
+            Title = "Open teleprompter prompt",
+            Filter = PromptFileFilter,
+            CheckFileExists = true,
+            Multiselect = false
+        };
+        if (dialog.ShowDialog(this) != true)
+        {
+            return;
+        }
+
+        try
+        {
+            var promptJson = File.ReadAllText(dialog.FileName);
+            var session = JsonSerializer.Deserialize<PrompterSession>(promptJson)
+                ?? throw new InvalidDataException("The selected file does not contain a teleprompter prompt.");
+            ValidatePromptFile(session);
+            var document = CreatePromptDocument(session);
+            ApplyPromptSession(session, document);
+        }
+        catch (Exception exception) when (
+            exception is IOException or UnauthorizedAccessException or JsonException or
+            InvalidDataException or ArgumentException or InvalidOperationException or NotSupportedException)
+        {
+            MessageBox.Show(this, exception.Message, "Unable to open teleprompter prompt",
+                MessageBoxButton.OK, MessageBoxImage.Error);
+        }
+    }
+
+    private static void ValidatePromptFile(PrompterSession session)
+    {
+        if (string.IsNullOrWhiteSpace(session.TextContent) ||
+            string.IsNullOrWhiteSpace(session.FontFamilyName) ||
+            !IsValidColorHex(session.TextColorHex) ||
+            !IsValidColorHex(session.TextBackgroundColorHex) ||
+            !Enum.IsDefined(typeof(PromptTextAlignment), session.TextAlignment) ||
+            session.SpeedPixelsPerSecond < PrompterSession.MinimumSpeed ||
+            session.SpeedPixelsPerSecond > PrompterSession.MaximumSpeed ||
+            !double.IsFinite(session.SpeedPixelsPerSecond) ||
+            session.FontSize < PrompterSession.MinimumFontSize ||
+            session.FontSize > PrompterSession.MaximumFontSize ||
+            !double.IsFinite(session.FontSize))
+        {
+            throw new InvalidDataException("The selected file contains invalid teleprompter settings.");
+        }
+
+        if (session.FormattedParagraphs is null)
+        {
+            return;
+        }
+
+        foreach (var paragraph in session.FormattedParagraphs)
+        {
+            if (paragraph is null ||
+                !Enum.IsDefined(typeof(PromptTextAlignment), paragraph.Alignment) ||
+                paragraph.Runs is null)
+            {
+                throw new InvalidDataException("The selected file contains invalid paragraph formatting.");
+            }
+
+            foreach (var run in paragraph.Runs)
+            {
+                if (run is null ||
+                    (!run.IsLineBreak && run.Text is null) ||
+                    string.IsNullOrWhiteSpace(run.FontFamilyName) ||
+                    !IsValidColorHex(run.ForegroundHex) ||
+                    run.FontSize < PrompterSession.MinimumFontSize ||
+                    run.FontSize > PrompterSession.MaximumFontSize ||
+                    !double.IsFinite(run.FontSize))
+                {
+                    throw new InvalidDataException("The selected file contains invalid text formatting.");
+                }
+            }
+        }
+    }
+
+    private static bool IsValidColorHex(string? colorHex)
+    {
+        return colorHex is { Length: 7 } &&
+            colorHex[0] == '#' &&
+            colorHex.AsSpan(1).ToString().All(Uri.IsHexDigit);
+    }
+
+    private static System.Windows.Documents.FlowDocument CreatePromptDocument(PrompterSession session)
+    {
+        var document = new System.Windows.Documents.FlowDocument
+        {
+            PagePadding = new Thickness(0),
+            FontFamily = new FontFamily(session.FontFamilyName),
+            FontSize = session.FontSize,
+            FontWeight = session.IsBold ? FontWeights.Bold : FontWeights.Normal,
+            FontStyle = session.IsItalic ? FontStyles.Italic : FontStyles.Normal,
+            Foreground = new SolidColorBrush(ParseColor(session.TextColorHex))
+        };
+
+        var paragraphs = session.FormattedParagraphs is { Count: > 0 } formattedParagraphs
+            ? formattedParagraphs
+            : session.TextContent!.Split(["\r\n", "\n", "\r"], StringSplitOptions.None)
+                .Select(text => new PromptTextParagraph(
+                    session.TextAlignment,
+                    [new PromptTextRun(
+                        text,
+                        session.FontFamilyName,
+                        session.FontSize,
+                        session.IsBold,
+                        session.IsItalic,
+                        session.IsUnderline,
+                        session.TextColorHex)]))
+                .ToArray();
+
+        foreach (var promptParagraph in paragraphs)
+        {
+            var paragraph = new System.Windows.Documents.Paragraph
+            {
+                Margin = new Thickness(0),
+                TextAlignment = promptParagraph.Alignment switch
+                {
+                    PromptTextAlignment.Left => TextAlignment.Left,
+                    PromptTextAlignment.Right => TextAlignment.Right,
+                    _ => TextAlignment.Center
+                }
+            };
+
+            foreach (var promptRun in promptParagraph.Runs)
+            {
+                System.Windows.Documents.Inline inline = promptRun.IsLineBreak
+                    ? new System.Windows.Documents.LineBreak()
+                    : new System.Windows.Documents.Run(promptRun.Text);
+                inline.FontFamily = new FontFamily(promptRun.FontFamilyName);
+                inline.FontSize = promptRun.FontSize;
+                inline.FontWeight = promptRun.IsBold ? FontWeights.Bold : FontWeights.Normal;
+                inline.FontStyle = promptRun.IsItalic ? FontStyles.Italic : FontStyles.Normal;
+                inline.TextDecorations = promptRun.IsUnderline
+                    ? TextDecorations.Underline
+                    : new TextDecorationCollection();
+                inline.Foreground = new SolidColorBrush(ParseColor(promptRun.ForegroundHex));
+                paragraph.Inlines.Add(inline);
+            }
+
+            document.Blocks.Add(paragraph);
+        }
+
+        return document;
+    }
+
+    private void ApplyPromptSession(
+        PrompterSession session,
+        System.Windows.Documents.FlowDocument document)
+    {
+        _updatingFormattingControls = true;
+        try
+        {
+            PromptTextBox.Document = document;
+            SpeedSlider.Value = session.SpeedPixelsPerSecond;
+            _promptFontSize = session.FontSize;
+            PromptFontFamilyComboBox.SelectedItem = session.FontFamilyName;
+            PromptFontSizeComboBox.SelectedItem = PromptFontSizes.Contains(session.FontSize)
+                ? session.FontSize
+                : null;
+            PromptFontSizeComboBox.Text = session.FontSize.ToString("0.##", CultureInfo.CurrentCulture);
+            BoldStyleButton.IsChecked = session.IsBold;
+            ItalicStyleButton.IsChecked = session.IsItalic;
+            UnderlineStyleButton.IsChecked = session.IsUnderline;
+            PromptTextAlignmentComboBox.SelectedIndex = session.TextAlignment switch
+            {
+                PromptTextAlignment.Left => 0,
+                PromptTextAlignment.Right => 2,
+                _ => 1
+            };
+            _promptTextColorHex = session.TextColorHex;
+            _promptBackgroundColorHex = session.TextBackgroundColorHex;
+            _promptBackgroundUsesGradient = session.UseDefaultBackgroundGradient;
+            UpdateColorSwatches();
+            UpdateBackgroundOption();
+        }
+        finally
+        {
+            _updatingFormattingControls = false;
+        }
+
+        PromptTextBox.CaretPosition = PromptTextBox.Document.ContentEnd;
+        _activePresentation?.UpdateTextPrompt(GetPromptText(), GetFormattedPromptParagraphs());
     }
 
     private void PromptFontFamilyComboBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
