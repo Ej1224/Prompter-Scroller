@@ -67,6 +67,7 @@ public sealed class PrompterSessionTests
         Assert.Equal("#000000", session.TextColorHex);
         Assert.Equal("#FFFFFF", session.TextBackgroundColorHex);
         Assert.True(session.UseDefaultBackgroundGradient);
+        Assert.Equal(new PromptTextMargins(), session.TextMargins);
     }
 
     [Fact]
@@ -83,6 +84,16 @@ public sealed class PrompterSessionTests
         Assert.Equal("#FFE66D", session.TextColorHex);
         Assert.Equal(PromptTextAlignment.Right, session.TextAlignment);
         Assert.Equal(24, session.FontSize);
+    }
+
+    [Fact]
+    public void CreateText_preserves_text_margins()
+    {
+        var margins = new PromptTextMargins(12, 24, 36, 48);
+
+        var session = PrompterSession.CreateText("Prompt text", 38, textMargins: margins);
+
+        Assert.Equal(margins, session.TextMargins);
     }
 
     [Fact]
