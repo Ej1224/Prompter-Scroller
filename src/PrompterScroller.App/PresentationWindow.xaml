@@ -46,7 +46,8 @@
                                      BorderThickness="2"
                                      CornerRadius="22"
                                      Visibility="Collapsed">
-                                 <TextBlock Text="↕"
+                                 <TextBlock x:Name="MouseAutoScrollIndicatorGlyph"
+                                            Text="↕"
                                             HorizontalAlignment="Center"
                                             VerticalAlignment="Center"
                                             FontSize="24"

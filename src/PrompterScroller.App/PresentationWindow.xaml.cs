@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.IO;
 using System.Windows;
 using System.Windows.Controls;
@@ -20,14 +21,17 @@ public partial class PresentationWindow : Window
 {
     private const double SpeedStep = 5;
     private const double TextFontScale = 2.375;
+    private const double MouseAutoScrollDeadZone = 1;
+    private const double MouseAutoScrollMaximumSpeed = 10000;
 
-    private readonly DispatcherTimer _scrollTimer;
     private readonly PrompterSession? _textSession;
     private readonly SpeedWindow _speedWindow;
     private double _speedPixelsPerSecond;
     private double _mouseAutoScrollSpeed;
     private double _mouseAutoScrollAnchorY;
+    private long _lastScrollTickTimestamp;
     private int _scrollDirection = 1;
+    private bool _isScrolling;
     private bool _isMouseAutoScrollActive;
     private WindowState _previousWindowState;
     private WindowStyle _previousWindowStyle;
@@ -93,11 +97,6 @@ public partial class PresentationWindow : Window
 
         }
 
-        _scrollTimer = new DispatcherTimer(DispatcherPriority.Render)
-        {
-            Interval = TimeSpan.FromMilliseconds(16)
-        };
-        _scrollTimer.Tick += ScrollTimer_Tick;
         Loaded += PresentationWindow_Loaded;
         StateChanged += PresentationWindow_StateChanged;
         Closed += PresentationWindow_Closed;
@@ -111,7 +110,7 @@ public partial class PresentationWindow : Window
 
     private void PresentationWindow_Closed(object? sender, EventArgs e)
     {
-        _scrollTimer.Stop();
+        StopScrollAnimation();
         StopMouseAutoScroll();
     }
 
@@ -363,18 +362,22 @@ public partial class PresentationWindow : Window
             new System.Windows.Point(1, 0.5));
     }
 
-    private void ScrollTimer_Tick(object? sender, EventArgs e)
+    private void ScrollFrame(object? sender, EventArgs e)
     {
+        var currentTimestamp = Stopwatch.GetTimestamp();
+        var elapsedSeconds = Stopwatch.GetElapsedTime(_lastScrollTickTimestamp, currentTimestamp).TotalSeconds;
+        _lastScrollTickTimestamp = currentTimestamp;
+
         var maxOffset = Math.Max(0, PromptScrollViewer.ExtentHeight - PromptScrollViewer.ViewportHeight);
         var speed = _isMouseAutoScrollActive ? _mouseAutoScrollSpeed : _speedPixelsPerSecond;
         var nextOffset = PromptScrollViewer.VerticalOffset +
-                         _scrollDirection * speed * _scrollTimer.Interval.TotalSeconds;
+                         _scrollDirection * speed * elapsedSeconds;
         PromptScrollViewer.ScrollToVerticalOffset(Math.Clamp(nextOffset, 0, maxOffset));
 
         if ((_scrollDirection > 0 && nextOffset >= maxOffset) ||
             (_scrollDirection < 0 && nextOffset <= 0))
         {
-            _scrollTimer.Stop();
+            StopScrollAnimation();
         }
     }
 
@@ -408,32 +411,43 @@ public partial class PresentationWindow : Window
 
         var position = e.GetPosition(PromptScrollViewer);
         var distance = position.Y - _mouseAutoScrollAnchorY;
-        if (Math.Abs(distance) < 4)
+        if (Math.Abs(distance) <= MouseAutoScrollDeadZone)
         {
             _mouseAutoScrollSpeed = 0;
-            _scrollTimer.Stop();
+            MouseAutoScrollIndicatorGlyph.Text = "↕";
+            StopScrollAnimation();
             return;
         }
 
         _scrollDirection = distance < 0 ? -1 : 1;
-        _mouseAutoScrollSpeed = Math.Min(Math.Abs(distance) * 8, PrompterSession.MaximumSpeed);
+        var availableDistance = _scrollDirection < 0
+            ? _mouseAutoScrollAnchorY
+            : PromptScrollViewer.ViewportHeight - _mouseAutoScrollAnchorY;
+        var rampDistance = Math.Max(1, availableDistance - MouseAutoScrollDeadZone);
+        var progress = Math.Clamp(
+            (Math.Abs(distance) - MouseAutoScrollDeadZone) / rampDistance,
+            0,
+            1);
+        _mouseAutoScrollSpeed = MouseAutoScrollMaximumSpeed * progress * progress;
+        MouseAutoScrollIndicatorGlyph.Text = _scrollDirection < 0 ? "↑" : "↓";
         var maxOffset = Math.Max(0, PromptScrollViewer.ExtentHeight - PromptScrollViewer.ViewportHeight);
         if ((_scrollDirection < 0 && PromptScrollViewer.VerticalOffset <= 0) ||
             (_scrollDirection > 0 && PromptScrollViewer.VerticalOffset >= maxOffset))
         {
-            _scrollTimer.Stop();
+            StopScrollAnimation();
         }
-        else if (!_scrollTimer.IsEnabled)
+        else if (!_isScrolling)
         {
-            _scrollTimer.Start();
+            StartScrollAnimation();
         }
     }
 
     private void StartMouseAutoScroll(Point position)
     {
         _isMouseAutoScrollActive = true;
-        _scrollTimer.Stop();
+        StopScrollAnimation();
         _mouseAutoScrollAnchorY = position.Y;
+        MouseAutoScrollIndicatorGlyph.Text = "↕";
         var overlayPosition = Mouse.GetPosition(MouseAutoScrollOverlay);
         Canvas.SetLeft(MouseAutoScrollIndicator, overlayPosition.X - MouseAutoScrollIndicator.Width / 2);
         Canvas.SetTop(MouseAutoScrollIndicator, overlayPosition.Y - MouseAutoScrollIndicator.Height / 2);
@@ -445,7 +459,7 @@ public partial class PresentationWindow : Window
     {
         _isMouseAutoScrollActive = false;
         _mouseAutoScrollSpeed = 0;
-        _scrollTimer.Stop();
+        StopScrollAnimation();
         MouseAutoScrollIndicator.Visibility = Visibility.Collapsed;
         Cursor = null;
     }
@@ -483,7 +497,7 @@ public partial class PresentationWindow : Window
             case Key.Home:
                 _scrollDirection = 1;
                 PromptScrollViewer.ScrollToTop();
-                _scrollTimer.Start();
+                StartScrollAnimation();
                 e.Handled = true;
                 break;
         }
@@ -536,11 +550,11 @@ public partial class PresentationWindow : Window
 
     private void TogglePlayback(int direction)
     {
-        if (_scrollTimer.IsEnabled)
+        if (_isScrolling)
         {
             if (_scrollDirection == direction)
             {
-                _scrollTimer.Stop();
+                StopScrollAnimation();
             }
             else
             {
@@ -558,7 +572,30 @@ public partial class PresentationWindow : Window
             return;
         }
 
-        _scrollTimer.Start();
+        StartScrollAnimation();
+    }
+
+    private void StartScrollAnimation()
+    {
+        if (_isScrolling)
+        {
+            return;
+        }
+
+        _lastScrollTickTimestamp = Stopwatch.GetTimestamp();
+        _isScrolling = true;
+        CompositionTarget.Rendering += ScrollFrame;
+    }
+
+    private void StopScrollAnimation()
+    {
+        if (!_isScrolling)
+        {
+            return;
+        }
+
+        _isScrolling = false;
+        CompositionTarget.Rendering -= ScrollFrame;
     }
 
     internal void ToggleFullscreen()
