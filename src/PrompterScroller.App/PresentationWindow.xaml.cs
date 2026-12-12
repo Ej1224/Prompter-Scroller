@@ -458,13 +458,10 @@ public partial class PresentationWindow : Window
 
         var maxOffset = Math.Max(0, PromptScrollViewer.ExtentHeight - PromptScrollViewer.ViewportHeight);
         _scrollDirection = direction;
-        if (direction < 0 && PromptScrollViewer.VerticalOffset <= 0)
+        if ((direction < 0 && PromptScrollViewer.VerticalOffset <= 0) ||
+            (direction > 0 && PromptScrollViewer.VerticalOffset >= maxOffset))
         {
-            PromptScrollViewer.ScrollToBottom();
-        }
-        else if (direction > 0 && PromptScrollViewer.VerticalOffset >= maxOffset)
-        {
-            PromptScrollViewer.ScrollToTop();
+            return;
         }
 
         _scrollTimer.Start();
