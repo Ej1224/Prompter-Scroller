@@ -11,7 +11,9 @@
         FontFamily="Segoe UI"
         ShowInTaskbar="True"
         WindowStartupLocation="CenterScreen"
-        PreviewKeyDown="Window_KeyDown">
+        PreviewKeyDown="Window_KeyDown"
+        PreviewMouseDown="Window_PreviewMouseDown"
+        PreviewMouseMove="Window_PreviewMouseMove">
     <Grid>
         <Border x:Name="PresentationBackgroundColor" Background="#FFFFFF"
                 Visibility="Collapsed" />
@@ -31,7 +33,26 @@
                           VerticalAlignment="Top" />
                   <StackPanel x:Name="PromptTextContentPanel" Visibility="Collapsed"
                               HorizontalAlignment="Center" VerticalAlignment="Top" />
-                 </Grid>
-        </ScrollViewer>
-    </Grid>
-</Window>
+                                   </Grid>
+                         </ScrollViewer>
+                         <Canvas x:Name="MouseAutoScrollOverlay" IsHitTestVisible="False">
+                             <Border x:Name="MouseAutoScrollIndicator"
+                                     Width="44"
+                                     Height="44"
+                                     Canvas.Left="0"
+                                     Canvas.Top="0"
+                                     Background="#CC15233B"
+                                     BorderBrush="#9EB4FF"
+                                     BorderThickness="2"
+                                     CornerRadius="22"
+                                     Visibility="Collapsed">
+                                 <TextBlock Text="↕"
+                                            HorizontalAlignment="Center"
+                                            VerticalAlignment="Center"
+                                            FontSize="24"
+                                            FontWeight="Bold"
+                                            Foreground="White" />
+                             </Border>
+                         </Canvas>
+                     </Grid>
+                 </Window>

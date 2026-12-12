@@ -19,6 +19,10 @@ using FontFamily = System.Windows.Media.FontFamily;
 using MessageBox = System.Windows.MessageBox;
 using OpenFileDialog = Microsoft.Win32.OpenFileDialog;
 using KeyEventArgs = System.Windows.Input.KeyEventArgs;
+using MouseEventArgs = System.Windows.Input.MouseEventArgs;
+using Point = System.Windows.Point;
+using Polygon = System.Windows.Shapes.Polygon;
+using ShapeLine = System.Windows.Shapes.Line;
 using WinForms = System.Windows.Forms;
 
 namespace PrompterScroller.App;
@@ -27,14 +31,18 @@ public partial class MainWindow : Window
 {
     private const double SpeedWheelStep = 5;
     private const double PresentationFontScale = 2.375;
+    private const double MaximumPromptMargin = 160;
+    private const double MaximumBottomPromptMargin = 280;
     private static readonly double[] PromptFontSizes = [8, 9, 10, 11, 12, 14, 16, 18, 20, 24, 28, 36, 48, 60, 72];
 
     private readonly ObservableCollection<PlaylistImage> _playlist = [];
+    private PromptTextMargins _promptTextMargins = new();
     private string _promptTextColorHex = "#000000";
     private string _promptBackgroundColorHex = "#FFFFFF";
     private double _promptFontSize = 60;
     private bool _updatingFormattingControls;
     private bool _promptBackgroundUsesGradient = true;
+    private bool _draggingEndMargin;
     private string? _imagePath;
     private PresentationWindow? _activePresentation;
     private bool _speedInputIsValid = true;
@@ -56,6 +64,7 @@ public partial class MainWindow : Window
         UpdateBackgroundOption();
         UpdateColorSwatches();
         InitializePromptEditorDefaults();
+        UpdatePromptMargins();
     }
 
     private void InitializePromptEditorDefaults()
@@ -300,7 +309,8 @@ public partial class MainWindow : Window
             _promptBackgroundUsesGradient,
             GetSelectedTextAlignment(),
             GetSelectedFontSize(),
-            GetFormattedPromptParagraphs());
+            GetFormattedPromptParagraphs(),
+            GetPromptTextMargins());
     }
 
     private bool ValidateSpeedInput()
@@ -689,7 +699,193 @@ public partial class MainWindow : Window
             PromptTextCountText.Text = $"{text.Length:N0} characters";
         }
 
-        _activePresentation?.UpdateTextPrompt(text, GetFormattedPromptParagraphs());
+        _activePresentation?.UpdateTextPrompt(text, GetFormattedPromptParagraphs(), GetPromptTextMargins());
+    }
+
+    private void PromptMarginRuler_SizeChanged(object sender, SizeChangedEventArgs e)
+    {
+        if (sender is Canvas ruler)
+        {
+            DrawPromptMarginRuler(ruler, ReferenceEquals(ruler, VerticalMarginRuler));
+        }
+    }
+
+    private void PromptMarginRuler_MouseLeftButtonDown(object sender, MouseButtonEventArgs e)
+    {
+        if (sender is not Canvas ruler)
+        {
+            return;
+        }
+
+        var isVertical = ReferenceEquals(ruler, VerticalMarginRuler);
+        var position = e.GetPosition(ruler);
+        var axisLength = isVertical ? ruler.ActualHeight : ruler.ActualWidth;
+        var coordinate = isVertical ? position.Y : position.X;
+        var startMargin = isVertical ? _promptTextMargins.Top : _promptTextMargins.Left;
+        var endMargin = isVertical ? _promptTextMargins.Bottom : _promptTextMargins.Right;
+        var startPosition = startMargin;
+        var endPosition = axisLength - endMargin;
+        _draggingEndMargin = Math.Abs(coordinate - endPosition) < Math.Abs(coordinate - startPosition);
+
+        ruler.CaptureMouse();
+        UpdatePromptMarginFromRuler(ruler, position);
+        e.Handled = true;
+    }
+
+    private void PromptMarginRuler_MouseMove(object sender, MouseEventArgs e)
+    {
+        if (sender is Canvas ruler && ruler.IsMouseCaptured)
+        {
+            UpdatePromptMarginFromRuler(ruler, e.GetPosition(ruler));
+        }
+    }
+
+    private void PromptMarginRuler_MouseLeftButtonUp(object sender, MouseButtonEventArgs e)
+    {
+        if (sender is Canvas ruler && ruler.IsMouseCaptured)
+        {
+            ruler.ReleaseMouseCapture();
+            e.Handled = true;
+        }
+    }
+
+    private void UpdatePromptMarginFromRuler(Canvas ruler, Point position)
+    {
+        var isVertical = ReferenceEquals(ruler, VerticalMarginRuler);
+        var axisLength = isVertical ? ruler.ActualHeight : ruler.ActualWidth;
+        if (axisLength <= 0)
+        {
+            return;
+        }
+
+        var coordinate = isVertical ? position.Y : position.X;
+        var maximumMargin = isVertical && _draggingEndMargin
+            ? MaximumBottomPromptMargin
+            : MaximumPromptMargin;
+        var margin = Math.Clamp(
+            _draggingEndMargin ? axisLength - coordinate : coordinate,
+            0,
+            maximumMargin);
+
+        _promptTextMargins = (isVertical, _draggingEndMargin) switch
+        {
+            (true, false) => _promptTextMargins with { Top = margin },
+            (true, true) => _promptTextMargins with { Bottom = margin },
+            (false, false) => _promptTextMargins with { Left = margin },
+            _ => _promptTextMargins with { Right = margin }
+        };
+        UpdatePromptMargins();
+    }
+
+    private void UpdatePromptMargins()
+    {
+        if (PromptTextBox is null)
+        {
+            return;
+        }
+
+        PromptTextBox.Padding = new Thickness(
+            _promptTextMargins.Left,
+            _promptTextMargins.Top,
+            _promptTextMargins.Right,
+            _promptTextMargins.Bottom);
+        DrawPromptMarginRuler(HorizontalMarginRuler, isVertical: false);
+        DrawPromptMarginRuler(VerticalMarginRuler, isVertical: true);
+        _activePresentation?.UpdateTextPrompt(
+            GetPromptText(), GetFormattedPromptParagraphs(), _promptTextMargins);
+    }
+
+    private void DrawPromptMarginRuler(Canvas ruler, bool isVertical)
+    {
+        var axisLength = isVertical ? ruler.ActualHeight : ruler.ActualWidth;
+        if (axisLength <= 0)
+        {
+            return;
+        }
+
+        ruler.Children.Clear();
+        var crossAxis = isVertical ? ruler.ActualWidth : ruler.ActualHeight;
+        var baseline = isVertical ? crossAxis - 6 : crossAxis - 8;
+        AddRulerLine(ruler,
+            isVertical ? baseline : 0,
+            isVertical ? 0 : baseline,
+            isVertical ? baseline : axisLength,
+            isVertical ? axisLength : baseline);
+
+        for (var tick = 0d; tick <= axisLength; tick += 10)
+        {
+            var coordinate = tick;
+            var majorTick = tick % 40 == 0;
+            var tickLength = majorTick ? 12 : 6;
+            if (isVertical)
+            {
+                AddRulerLine(ruler, baseline - tickLength, coordinate, baseline, coordinate);
+            }
+            else
+            {
+                AddRulerLine(ruler, coordinate, baseline - tickLength, coordinate, baseline);
+            }
+
+            if (majorTick)
+            {
+                var label = new TextBlock
+                {
+                    Text = tick.ToString("0", CultureInfo.InvariantCulture),
+                    FontSize = 8,
+                    Foreground = new SolidColorBrush(ParseColor("#75839A"))
+                };
+                ruler.Children.Add(label);
+                if (isVertical)
+                {
+                    Canvas.SetLeft(label, 1);
+                    Canvas.SetTop(label, Math.Clamp(coordinate - 6, 0, Math.Max(0, axisLength - 12)));
+                }
+                else
+                {
+                    Canvas.SetLeft(label, Math.Clamp(coordinate - 7, 0, Math.Max(0, axisLength - 18)));
+                    Canvas.SetTop(label, 0);
+                }
+            }
+        }
+
+        var startMargin = isVertical ? _promptTextMargins.Top : _promptTextMargins.Left;
+        var endMargin = isVertical ? _promptTextMargins.Bottom : _promptTextMargins.Right;
+        AddMarginMarker(ruler, isVertical, startMargin, "#3569F6");
+        AddMarginMarker(ruler, isVertical, axisLength - endMargin, "#F08A32");
+    }
+
+    private static void AddRulerLine(Canvas ruler, double x1, double y1, double x2, double y2)
+    {
+        ruler.Children.Add(new ShapeLine
+        {
+            X1 = x1,
+            Y1 = y1,
+            X2 = x2,
+            Y2 = y2,
+            Stroke = new SolidColorBrush(ParseColor("#AAB5C5")),
+            StrokeThickness = 1,
+            IsHitTestVisible = false
+        });
+    }
+
+    private static void AddMarginMarker(Canvas ruler, bool isVertical, double coordinate, string color)
+    {
+        const double halfMarker = 5;
+        var marker = new Polygon
+        {
+            Fill = new SolidColorBrush(ParseColor(color)),
+            Points = isVertical
+                ? [new Point(24, coordinate - halfMarker), new Point(24, coordinate + halfMarker), new Point(34, coordinate)]
+                : [new Point(coordinate - halfMarker, 15), new Point(coordinate + halfMarker, 15), new Point(coordinate, 25)],
+            ToolTip = isVertical ? "Drag to adjust vertical margin" : "Drag to adjust horizontal margin",
+            IsHitTestVisible = false
+        };
+        ruler.Children.Add(marker);
+    }
+
+    private PromptTextMargins GetPromptTextMargins()
+    {
+        return _promptTextMargins;
     }
 
     private string GetPromptText()
