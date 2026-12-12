@@ -9,6 +9,7 @@
         MinHeight="620"
         MinWidth="860"
         Title="Prompter Scroller"
+        PreviewKeyDown="MainWindow_PreviewKeyDown"
         WindowStartupLocation="CenterScreen">
   <Window.Resources>
     <SolidColorBrush x:Key="Ink" Color="#15233B" />

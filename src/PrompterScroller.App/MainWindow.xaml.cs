@@ -26,6 +26,7 @@ namespace PrompterScroller.App;
 
 public partial class MainWindow : Window
 {
+    private const string BaseWindowTitle = "Prompter Scroller";
     private const double SpeedWheelStep = 5;
     private const double PresentationFontScale = 2.375;
     private const string PromptFileFilter = "Prompter files|*.prompter";
@@ -33,18 +34,27 @@ public partial class MainWindow : Window
     private static readonly double[] PromptFontSizes = [8, 9, 10, 11, 12, 14, 16, 18, 20, 24, 28, 36, 48, 60, 72];
 
     private readonly ObservableCollection<PlaylistImage> _playlist = [];
+    private readonly System.Windows.Threading.DispatcherTimer _savedIndicatorTimer;
     private string _promptTextColorHex = "#000000";
     private string _promptBackgroundColorHex = "#FFFFFF";
     private double _promptFontSize = 60;
     private bool _updatingFormattingControls;
     private bool _promptBackgroundUsesGradient = true;
+    private bool _promptIsSaved;
+    private bool _showSavedIndicator;
     private string? _imagePath;
+    private string? _currentPromptFilePath;
     private PresentationWindow? _activePresentation;
     private bool _speedInputIsValid = true;
 
     public MainWindow()
     {
         InitializeComponent();
+        _savedIndicatorTimer = new System.Windows.Threading.DispatcherTimer
+        {
+            Interval = TimeSpan.FromSeconds(3)
+        };
+        _savedIndicatorTimer.Tick += SavedIndicatorTimer_Tick;
         SpeedValueText.Text = $"{SpeedSlider.Value:0}";
         PlaylistListBox.ItemsSource = _playlist;
         PromptFontFamilyComboBox.ItemsSource = Fonts.SystemFontFamilies
@@ -79,6 +89,25 @@ public partial class MainWindow : Window
         SettingsMenuButton.ToolTip = isVisible
             ? "Hide presentation settings"
             : "Show presentation settings";
+    }
+
+    private void MainWindow_PreviewKeyDown(object sender, KeyEventArgs e)
+    {
+        if (Keyboard.Modifiers != ModifierKeys.Control)
+        {
+            return;
+        }
+
+        if (e.Key == Key.S)
+        {
+            e.Handled = true;
+            SavePromptButton_Click(this, new RoutedEventArgs());
+        }
+        else if (e.Key == Key.O)
+        {
+            e.Handled = true;
+            OpenPromptButton_Click(this, new RoutedEventArgs());
+        }
     }
 
     private void ImagePromptToggleButton_Click(object sender, RoutedEventArgs e)
@@ -378,23 +407,31 @@ public partial class MainWindow : Window
             return;
         }
 
-        var dialog = new SaveFileDialog
+        var savePath = _currentPromptFilePath;
+        if (savePath is null)
         {
-            Title = "Save teleprompter prompt",
-            Filter = PromptFileFilter,
-            DefaultExt = ".prompter",
-            AddExtension = true,
-            FileName = "Prompt"
-        };
-        if (dialog.ShowDialog(this) != true)
-        {
-            return;
+            var dialog = new SaveFileDialog
+            {
+                Title = "Save teleprompter prompt",
+                Filter = PromptFileFilter,
+                DefaultExt = ".prompter",
+                AddExtension = true,
+                FileName = "Prompt"
+            };
+            if (dialog.ShowDialog(this) != true)
+            {
+                return;
+            }
+
+            savePath = dialog.FileName;
         }
 
         try
         {
             var session = CreateTextSession(textContent);
-            File.WriteAllText(dialog.FileName, JsonSerializer.Serialize(session, PromptJsonOptions));
+            File.WriteAllText(savePath, JsonSerializer.Serialize(session, PromptJsonOptions));
+            _currentPromptFilePath = Path.GetFullPath(savePath);
+            ShowSavedIndicator();
         }
         catch (Exception exception) when (
             exception is IOException or UnauthorizedAccessException or ArgumentException or
@@ -427,6 +464,8 @@ public partial class MainWindow : Window
             ValidatePromptFile(session);
             var document = CreatePromptDocument(session);
             ApplyPromptSession(session, document);
+            _currentPromptFilePath = Path.GetFullPath(dialog.FileName);
+            ShowSavedIndicator();
         }
         catch (Exception exception) when (
             exception is IOException or UnauthorizedAccessException or JsonException or
@@ -435,6 +474,43 @@ public partial class MainWindow : Window
             MessageBox.Show(this, exception.Message, "Unable to open teleprompter prompt",
                 MessageBoxButton.OK, MessageBoxImage.Error);
         }
+    }
+
+    private void UpdateWindowTitle()
+    {
+        var fileTitle = _currentPromptFilePath is null
+            ? BaseWindowTitle
+            : $"{BaseWindowTitle} - {Path.GetFileName(_currentPromptFilePath)}";
+        Title = _showSavedIndicator ? $"{fileTitle} [Saved]" : fileTitle;
+    }
+
+    private void ShowSavedIndicator()
+    {
+        _promptIsSaved = true;
+        _showSavedIndicator = true;
+        _savedIndicatorTimer.Stop();
+        _savedIndicatorTimer.Start();
+        UpdateWindowTitle();
+    }
+
+    private void SavedIndicatorTimer_Tick(object? sender, EventArgs e)
+    {
+        _savedIndicatorTimer.Stop();
+        _showSavedIndicator = false;
+        UpdateWindowTitle();
+    }
+
+    private void MarkPromptAsModified()
+    {
+        if (!_promptIsSaved)
+        {
+            return;
+        }
+
+        _promptIsSaved = false;
+        _showSavedIndicator = false;
+        _savedIndicatorTimer.Stop();
+        UpdateWindowTitle();
     }
 
     private static void ValidatePromptFile(PrompterSession session)
@@ -687,6 +763,7 @@ public partial class MainWindow : Window
 
         _promptBackgroundColorHex = color;
         _promptBackgroundUsesGradient = false;
+        MarkPromptAsModified();
         UpdateColorSwatches();
         UpdateBackgroundOption();
     }
@@ -694,6 +771,7 @@ public partial class MainWindow : Window
     private void UseGradientBackgroundButton_Click(object sender, RoutedEventArgs e)
     {
         _promptBackgroundUsesGradient = true;
+        MarkPromptAsModified();
         UpdateColorSwatches();
         UpdateBackgroundOption();
     }
@@ -763,7 +841,13 @@ public partial class MainWindow : Window
 
     private void PromptTextStyle_Toggled(object sender, RoutedEventArgs e)
     {
-        if (_updatingFormattingControls || PromptTextBox.Selection.IsEmpty)
+        if (_updatingFormattingControls)
+        {
+            return;
+        }
+
+        MarkPromptAsModified();
+        if (PromptTextBox.Selection.IsEmpty)
         {
             return;
         }
@@ -792,7 +876,13 @@ public partial class MainWindow : Window
 
     private void ApplySelectedTextProperty(DependencyProperty property, object value)
     {
-        if (!_updatingFormattingControls && !PromptTextBox.Selection.IsEmpty)
+        if (_updatingFormattingControls)
+        {
+            return;
+        }
+
+        MarkPromptAsModified();
+        if (!PromptTextBox.Selection.IsEmpty)
         {
             PromptTextBox.Selection.ApplyPropertyValue(property, value);
         }
@@ -901,6 +991,11 @@ public partial class MainWindow : Window
             return;
         }
 
+        if (!_updatingFormattingControls)
+        {
+            MarkPromptAsModified();
+        }
+
         if (!SpeedValueText.IsKeyboardFocusWithin)
         {
             SpeedValueText.Text = $"{SpeedSlider.Value:0}";
@@ -911,6 +1006,7 @@ public partial class MainWindow : Window
 
     private void PromptTextBox_TextChanged(object sender, System.Windows.Controls.TextChangedEventArgs e)
     {
+        MarkPromptAsModified();
         var text = GetPromptText();
         if (PromptTextCountText is not null)
         {
