@@ -607,23 +607,52 @@
                   ClipToBounds="True"
                   CornerRadius="8"
                   Grid.Row="2">
-            <RichTextBox x:Name="PromptTextBox"
-                         AcceptsReturn="True"
-                         AcceptsTab="True"
-                         Background="Transparent"
-                         BorderThickness="0"
-                         FontSize="16"
-                         Foreground="#000000"
-                         HorizontalScrollBarVisibility="Disabled"
-                         Padding="14"
-                         SelectionChanged="PromptTextBox_SelectionChanged"
-                         TextChanged="PromptTextBox_TextChanged"
-                         VerticalScrollBarVisibility="Auto"
-                         SpellCheck.IsEnabled="True">
-              <FlowDocument PagePadding="0">
-                <Paragraph Margin="0" />
-              </FlowDocument>
-            </RichTextBox>
+            <Grid>
+              <Grid.RowDefinitions>
+                <RowDefinition Height="*" />
+                <RowDefinition Height="34" />
+              </Grid.RowDefinitions>
+              <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="38" />
+                <ColumnDefinition Width="*" />
+              </Grid.ColumnDefinitions>
+              <Canvas x:Name="HorizontalMarginRuler"
+                      Grid.Row="1"
+                      Grid.Column="1"
+                      Background="#F7F9FD"
+                      SizeChanged="PromptMarginRuler_SizeChanged"
+                      MouseLeftButtonDown="PromptMarginRuler_MouseLeftButtonDown"
+                      MouseMove="PromptMarginRuler_MouseMove"
+                      MouseLeftButtonUp="PromptMarginRuler_MouseLeftButtonUp"
+                      ToolTip="Drag the blue and orange markers to change left and right margins"
+                      AutomationProperties.Name="Left and right margin ruler" />
+              <Canvas x:Name="VerticalMarginRuler"
+                      Background="#F7F9FD"
+                      SizeChanged="PromptMarginRuler_SizeChanged"
+                      MouseLeftButtonDown="PromptMarginRuler_MouseLeftButtonDown"
+                      MouseMove="PromptMarginRuler_MouseMove"
+                      MouseLeftButtonUp="PromptMarginRuler_MouseLeftButtonUp"
+                      ToolTip="Drag the blue and orange markers to change top and bottom margins"
+                      AutomationProperties.Name="Top and bottom margin ruler" />
+              <RichTextBox x:Name="PromptTextBox"
+                           AcceptsReturn="True"
+                           AcceptsTab="True"
+                           Background="Transparent"
+                           BorderThickness="0"
+                           FontSize="16"
+                           Foreground="#000000"
+                           HorizontalScrollBarVisibility="Disabled"
+                           Padding="48,42"
+                           SelectionChanged="PromptTextBox_SelectionChanged"
+                           TextChanged="PromptTextBox_TextChanged"
+                           VerticalScrollBarVisibility="Auto"
+                           SpellCheck.IsEnabled="True"
+                           Grid.Column="1">
+                <FlowDocument PagePadding="0">
+                  <Paragraph Margin="0" />
+                </FlowDocument>
+              </RichTextBox>
+            </Grid>
           </Border>
           <Grid Margin="0,14,0,0" Grid.Row="3">
             <Grid.ColumnDefinitions>
