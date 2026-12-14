@@ -1049,6 +1049,8 @@ public partial class MainWindow : Window
         preview.EndInit();
         preview.Freeze();
 
+        _activePresentation?.UpdateImagePrompt(image.Path);
+
         PreviewImage.Source = preview;
         ImageNameText.Text = image.Name;
         ImageDetailsText.Text = image.Dimensions;

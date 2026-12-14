@@ -46,13 +46,7 @@ public partial class PresentationWindow : Window
 
         if (session.ImagePath is { } imagePath)
         {
-            var image = new BitmapImage();
-            image.BeginInit();
-            image.UriSource = new Uri(imagePath);
-            image.CacheOption = BitmapCacheOption.OnLoad;
-            image.EndInit();
-            image.Freeze();
-            PromptImage.Source = image;
+            PromptImage.Source = LoadPromptImage(imagePath);
         }
         else
         {
@@ -112,6 +106,19 @@ public partial class PresentationWindow : Window
     {
         StopScrollAnimation();
         StopMouseAutoScroll();
+    }
+
+    public void UpdateImagePrompt(string imagePath)
+    {
+        if (_textSession is not null)
+        {
+            return;
+        }
+
+        PromptImage.Source = LoadPromptImage(imagePath);
+        PromptScrollViewer.UpdateLayout();
+        PromptScrollViewer.ScrollToVerticalOffset(0);
+        UpdateImageWidth();
     }
 
     public void UpdateTextPrompt(
@@ -531,6 +538,17 @@ public partial class PresentationWindow : Window
     private void PromptScrollViewer_SizeChanged(object sender, SizeChangedEventArgs e)
     {
         UpdateImageWidth();
+    }
+
+    private static BitmapImage LoadPromptImage(string imagePath)
+    {
+        var image = new BitmapImage();
+        image.BeginInit();
+        image.UriSource = new Uri(imagePath);
+        image.CacheOption = BitmapCacheOption.OnLoad;
+        image.EndInit();
+        image.Freeze();
+        return image;
     }
 
     private void UpdateImageWidth()
